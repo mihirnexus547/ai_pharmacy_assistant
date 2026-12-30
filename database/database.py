@@ -26,15 +26,20 @@ class Base(DeclarativeBase):
 # Database Engine
 # ==========================
 
-# Convert postgres:// to postgresql:// for SQLAlchemy compatibility (e.g. Railway URLs)
+# Normalize postgres:// and postgresql:// to use psycopg2 (installed via psycopg2-binary)
 db_url = settings.DATABASE_URL
 if db_url.startswith("postgres://"):
-    db_url = db_url.replace("postgres://", "postgresql://", 1)
+    db_url = db_url.replace("postgres://", "postgresql+psycopg2://", 1)
+elif db_url.startswith("postgresql://"):
+    db_url = db_url.replace("postgresql://", "postgresql+psycopg2://", 1)
+
+connect_args = {"check_same_thread": False} if db_url.startswith("sqlite") else {}
 
 engine = create_engine(
     db_url,
     echo=settings.DEBUG,          # Print SQL queries in debug mode
     pool_pre_ping=True,           # Checks connections before using them
+    connect_args=connect_args,
 )
 
 
