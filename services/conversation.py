@@ -4,8 +4,54 @@ Conversation service using LangGraph.
 
 from services.agent import agent
 from services.logger import logger
-from typing import Iterator
 from app.config import settings
+
+
+_MISSING_KEY_MSG = (
+    "Hello! I am currently unable to answer your query because no LLM API key is configured. "
+    "Please configure a valid `GEMINI_API_KEY` or `GROQ_API_KEY` in the environment variables to activate me."
+)
+
+_INVALID_KEY_MSG = (
+    "Hello! I am currently unable to answer your query because the configured LLM API key is invalid. "
+    "Please check and update your `GEMINI_API_KEY` or `GROQ_API_KEY` in the environment variables."
+)
+
+
+def _has_configured_llm_key() -> bool:
+    has_gemini = bool(
+        settings.GEMINI_API_KEY and settings.GEMINI_API_KEY != "DUMMY_GEMINI_API_KEY"
+    )
+    has_groq = bool(
+        settings.GROQ_API_KEY and settings.GROQ_API_KEY != "DUMMY_GROQ_API_KEY"
+    )
+    return has_gemini or has_groq
+
+
+def _is_invalid_api_key_error(err: Exception) -> bool:
+    err_str = str(err)
+    return (
+        "API key not valid" in err_str
+        or "API_KEY_INVALID" in err_str
+        or "Invalid API Key" in err_str
+    )
+
+
+def _extract_text_content(content) -> str:
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts = []
+        for item in content:
+            if isinstance(item, dict) and item.get("type") == "text":
+                text = item.get("text", "")
+                if text:
+                    parts.append(text)
+            elif isinstance(item, str) and item:
+                parts.append(item)
+        return "".join(parts)
+    return str(content) if content else ""
+
 
 class ConversationService:
     """
@@ -17,21 +63,13 @@ class ConversationService:
         session_id: str,
         message: str,
     ) -> str:
-    
-
-    
-
         logger.info(
             f"[{session_id}] USER: {message}"
         )
 
-        if not settings.GEMINI_API_KEY or settings.GEMINI_API_KEY == "DUMMY_GEMINI_API_KEY":
-            msg = (
-                "Hello! I am currently unable to answer your query because the Gemini API key is not configured. "
-                "Please configure a valid `GEMINI_API_KEY` in the environment variables (e.g. Railway dashboard) to activate me."
-            )
-            logger.warning(f"[{session_id}] ASSISTANT (API Key missing/dummy): {msg}")
-            return msg
+        if not _has_configured_llm_key():
+            logger.warning(f"[{session_id}] ASSISTANT (API Key missing/dummy): {_MISSING_KEY_MSG}")
+            return _MISSING_KEY_MSG
 
         try:
 
@@ -51,9 +89,7 @@ class ConversationService:
                 },
             )
 
-            assistant_response = response["messages"][-1].content
-          
-          
+            assistant_response = _extract_text_content(response["messages"][-1].content)
 
             logger.info(
                 f"[{session_id}] ASSISTANT: {assistant_response}"
@@ -62,14 +98,9 @@ class ConversationService:
             return assistant_response
 
         except Exception as e:
-            err_str = str(e)
-            if "API key not valid" in err_str or "API_KEY_INVALID" in err_str:
-                msg = (
-                    "Hello! I am currently unable to answer your query because the configured Gemini API key is invalid. "
-                    "Please check and update your `GEMINI_API_KEY` in the environment variables (e.g. Railway dashboard) with a valid key."
-                )
-                logger.error(f"[{session_id}] ASSISTANT (Invalid API Key): {msg}")
-                return msg
+            if _is_invalid_api_key_error(e):
+                logger.error(f"[{session_id}] ASSISTANT (Invalid API Key): {_INVALID_KEY_MSG}")
+                return _INVALID_KEY_MSG
             import traceback
             traceback.print_exc()
             raise
@@ -85,13 +116,9 @@ class ConversationService:
 
         logger.info(f"[{session_id}] USER: {message}")
 
-        if not settings.GEMINI_API_KEY or settings.GEMINI_API_KEY == "DUMMY_GEMINI_API_KEY":
-            msg = (
-                "Hello! I am currently unable to answer your query because the Gemini API key is not configured. "
-                "Please configure a valid `GEMINI_API_KEY` in the environment variables (e.g. Railway dashboard) to activate me."
-            )
-            logger.warning(f"[{session_id}] ASSISTANT (API Key missing/dummy): {msg}")
-            yield msg
+        if not _has_configured_llm_key():
+            logger.warning(f"[{session_id}] ASSISTANT (API Key missing/dummy): {_MISSING_KEY_MSG}")
+            yield _MISSING_KEY_MSG
             return
 
         try:
@@ -118,24 +145,14 @@ class ConversationService:
                 if not chunk.content:
                     continue
 
-                for item in chunk.content:
-
-                    if item.get("type") == "text":
-
-                        text = item.get("text", "")
-
-                        if text:
-                            yield text
+                text = _extract_text_content(chunk.content)
+                if text:
+                    yield text
 
         except Exception as e:
-            err_str = str(e)
-            if "API key not valid" in err_str or "API_KEY_INVALID" in err_str:
-                msg = (
-                    "Hello! I am currently unable to answer your query because the configured Gemini API key is invalid. "
-                    "Please check and update your `GEMINI_API_KEY` in the environment variables (e.g. Railway dashboard) with a valid key."
-                )
-                logger.error(f"[{session_id}] ASSISTANT (Invalid API Key): {msg}")
-                yield msg
+            if _is_invalid_api_key_error(e):
+                logger.error(f"[{session_id}] ASSISTANT (Invalid API Key): {_INVALID_KEY_MSG}")
+                yield _INVALID_KEY_MSG
                 return
             logger.exception("Streaming failed.")
 

@@ -1,22 +1,76 @@
 """
-Groq LLM provider.
+LLM provider with multi-model fallback across Google Gemini and Groq.
 """
 
+from langchain_core.runnables import Runnable
+from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_groq import ChatGroq
 
-from langchain_google_genai import ChatGoogleGenerativeAI
-
 from app.config import settings
+from services.logger import logger
+
+GEMINI_MODELS = [
+    "gemini-3.8-flash",
+    "gemini-4-hydrogen",
+    "gemini-helium",
+    "gemini-2.5-flash-lite",
+]
+
+GROQ_MODELS = [
+    "openai/gpt-oss-120b",
+    "openai/gpt-oss-20b",
+]
 
 
-def get_llm() -> ChatGoogleGenerativeAI:
-    """
-    Returns the configured Gemini chat model.
-    """
-    api_key = settings.GEMINI_API_KEY or "DUMMY_GEMINI_API_KEY"
+def _build_gemini_model(model_name: str, api_key: str) -> ChatGoogleGenerativeAI:
     return ChatGoogleGenerativeAI(
-        model="gemini-2.5-pro",
+        model=model_name,
         api_key=api_key,
         temperature=settings.LLM_TEMPERATURE,
         max_output_tokens=settings.MAX_TOKENS,
+        max_retries=1,
     )
+
+
+def _build_groq_model(model_name: str, api_key: str) -> ChatGroq:
+    return ChatGroq(
+        model=model_name,
+        api_key=api_key,
+        temperature=settings.LLM_TEMPERATURE,
+        max_tokens=settings.MAX_TOKENS,
+        max_retries=1,
+    )
+
+
+def get_llm() -> Runnable:
+    """
+    Returns the configured LLM chain with automatic fallbacks:
+    Gemini (3.8 Flash -> 4 Hydrogen -> Helium -> 2.5 Flash Lite)
+    followed by Groq (openai/gpt-oss-120b -> openai/gpt-oss-20b).
+    """
+    has_gemini = bool(settings.GEMINI_API_KEY and settings.GEMINI_API_KEY != "DUMMY_GEMINI_API_KEY")
+    has_groq = bool(settings.GROQ_API_KEY and settings.GROQ_API_KEY != "DUMMY_GROQ_API_KEY")
+
+    gemini_order = [settings.GEMINI_MODEL] + [
+        m for m in GEMINI_MODELS if m != settings.GEMINI_MODEL
+    ]
+
+    candidates: list[Runnable] = []
+
+    if has_gemini or not has_groq:
+        gemini_key = settings.GEMINI_API_KEY or "DUMMY_GEMINI_API_KEY"
+        candidates.extend(_build_gemini_model(m, gemini_key) for m in gemini_order)
+
+    if has_groq or not has_gemini:
+        groq_key = settings.GROQ_API_KEY or "DUMMY_GROQ_API_KEY"
+        candidates.extend(_build_groq_model(m, groq_key) for m in GROQ_MODELS)
+
+    primary, *fallbacks = candidates
+    if not fallbacks:
+        return primary
+
+    logger.info(
+        f"Configured LLM fallback chain: primary={gemini_order[0] if (has_gemini or not has_groq) else GROQ_MODELS[0]}, "
+        f"total_models={len(candidates)}"
+    )
+    return primary.with_fallbacks(fallbacks)
