@@ -115,8 +115,6 @@ function hideThinking() {
     CHAT BUBBLES
 ============================================================ */
 function addAssistantMessage(text) {
-
-    
     const wrapper = document.createElement("div");
     wrapper.className = "assistant-row";
     wrapper.innerHTML = `
@@ -125,7 +123,12 @@ function addAssistantMessage(text) {
         </div>
         <div>
             <div class="message assistant-message">
-                <h6>PharmAssist</h6>
+                <div class="message-head">
+                    <h6>PharmAssist</h6>
+                    <button type="button" class="msg-copy-btn" title="Copy message" aria-label="Copy message">
+                        <i class="bi bi-clipboard"></i>
+                    </button>
+                </div>
                 <p></p>
             </div>
             <div class="time">
@@ -134,6 +137,18 @@ function addAssistantMessage(text) {
         </div>
     `;
     wrapper.querySelector("p").textContent = text;
+    const copyBtn = wrapper.querySelector(".msg-copy-btn");
+    copyBtn.onclick = async () => {
+        try {
+            await navigator.clipboard.writeText(text);
+            copyBtn.innerHTML = '<i class="bi bi-check2"></i>';
+            setTimeout(() => {
+                copyBtn.innerHTML = '<i class="bi bi-clipboard"></i>';
+            }, 1400);
+        } catch (err) {
+            console.error("Copy failed:", err);
+        }
+    };
     chatContainer.appendChild(wrapper);
     scrollBottom();
 }
@@ -489,8 +504,13 @@ if (micBtnMobile) {
 /* ============================================================
     TEXT CHAT (HTTP POST)
 ============================================================ */
+let isSending = false;
+
 async function sendTextMessage(messageText) {
-    if (!messageText.trim()) return;
+    if (isSending || !messageText.trim()) return;
+
+    isSending = true;
+    sendBtn.disabled = true;
 
     // Stop any playing assistant voice
     interruptAssistantSpeech();
@@ -533,6 +553,10 @@ async function sendTextMessage(messageText) {
         console.error("Text chat error:", err);
         hideThinking();
         addAssistantMessage("Sorry, I encountered an error processing your request. Please try again.");
+    } finally {
+        isSending = false;
+        sendBtn.disabled = false;
+        textInput.focus();
     }
 }
 

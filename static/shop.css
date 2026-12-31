@@ -1,65 +1,795 @@
-.shop-nav,.shop-nav label,.shop-row,.shop-line,#shopDialog header,.shop-actions {
-    display:flex;align-items:center;gap:10px
+/* ============================================================
+   Modern Assistant Layout & Shop Modal Styles
+============================================================ */
+
+body.assistant-page {
+    font-family: 'Plus Jakarta Sans', 'Poppins', sans-serif;
+    background:
+        radial-gradient(circle at 12% 8%, rgba(59, 130, 246, 0.14), transparent 42%),
+        radial-gradient(circle at 88% 15%, rgba(99, 102, 241, 0.12), transparent 38%),
+        linear-gradient(180deg, #f3f7ff 0%, #f8faff 100%);
+    color: #0f172a;
 }
-.shop-nav {padding:12px 32px;flex-wrap:wrap;background:#ffffffbd;border-top:1px solid #e0eafb}
-.shop-nav .language {margin-right:auto;font-size:13px;color:#52627b;font-weight:500}
-.shop-nav select,.shop-nav button,#shopDialog button,#shopDialog input,#shopDialog select {
-    border:1px solid #ccdaee;border-radius:11px;background:white;font:inherit;
-    padding:9px 13px;color:#1d4ed8;line-height:1.4;cursor:pointer;min-width:0
+
+.assistant-page .topbar {
+    height: auto;
+    min-height: 64px;
+    padding: 10px 28px;
+    background: rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+    box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
 }
-.shop-nav button,.shop-nav select,#shopDialog button {font-size:13px;font-weight:600}
-.shop-nav button:hover,#shopDialog button:hover {background:#e0ecff}
-.shop-nav b:not(:empty) {background:#e1edff;border-radius:15px;padding:1px 6px}
-.shop-nav [data-panel=cart],#shopDialog .primary {background:#2459ce;color:white;border-color:#2459ce}
-.shop-nav [data-panel=cart]:hover,#shopDialog .primary:hover {background:#1749b4}
-#shopDialog button:disabled {opacity:.55;cursor:default}
-#alertBanner {font-size:13px;color:#15397b;background:#dceafe;padding:8px;text-align:center;cursor:pointer}
-#shopDialog {position:fixed;inset:0;border:0;border-radius:22px;margin:auto;width:min(600px,95vw);
-    max-height:88dvh;box-shadow:0 24px 75px #13254440;color:#162644;background:#fff;font-size:14px;padding:0}
-#shopDialog::backdrop {background:#0b203e77;backdrop-filter:blur(4px)}
-#shopDialog header {padding:16px 22px;justify-content:space-between;position:sticky;top:0;background:white;border-bottom:1px solid #e0eafb;z-index:1}
-#shopDialog h2 {font-size:20px;font-weight:650;margin:0}
-#shopDialog #closeShop {font-size:24px;padding:0 10px;color:#405775}
-#shopDialog #feedback:not(:empty) {background:#fff6da;color:#725009;padding:12px 22px;position:sticky;top:66px;z-index:1}
-#shopBody {padding:18px 22px 24px;overflow-wrap:anywhere}
-#shopBody p,#shopDialog small {font-size:13px;color:#586881;line-height:1.6;display:block;margin:5px 0 10px}
-#shopDialog .shop-row {padding:16px 0;border-bottom:1px solid #e2e8f0;justify-content:space-between;flex-wrap:wrap}
-#shopDialog .shop-row>div:first-child {flex:1;min-width:min(205px,100%)}
-#shopDialog .shop-line {justify-content:space-between;flex-wrap:wrap;margin:12px 0}
-#shopDialog .shop-actions {flex-wrap:wrap;gap:6px}
-#shopDialog .shop-actions button {padding:8px 10px}
-#shopDialog .shop-actions input {width:72px;margin:0}
-#shopDialog label {display:block;margin:12px 0;font-weight:500}
-#shopDialog input,#shopDialog select {color:#1a2c49;width:100%;margin:5px 0;cursor:auto;font-size:16px}
-#shopDialog input[type=checkbox] {width:18px;height:18px;vertical-align:middle;margin-right:6px;accent-color:#1d4ed8}
-#shopDialog .wide {width:100%;padding:12px}
-#shopDialog .notice {background:#f0f6ff;color:#1846a8;border-radius:12px;padding:14px;margin:10px 0}
-#shopDialog .danger {color:#b3253a}
-#shopDialog .money {font-weight:650;font-size:17px}
-#shopDialog #results {min-height:180px}
-.message p {white-space:pre-wrap;overflow-wrap:anywhere}
-.chat-container {min-height:0}
-@media(max-width:800px) {
-    .shop-nav {padding:9px 12px;gap:6px;justify-content:center}
-    .shop-nav button,.shop-nav select {font-size:12px;padding:8px 9px}
-    .shop-nav .language span,.shop-nav i {display:none}
-    .shop-nav .language {margin-right:0}
-    #shopBody {padding:12px 16px 16px}
+
+.assistant-page .brand {
+    gap: 12px;
 }
-@media(max-width:510px) {
-    .shop-nav {display:grid;grid-template-columns:1fr 1fr 1fr}
-    .shop-nav .language {grid-column:span 2}
-    .shop-nav .language span {display:inline}
-    .shop-nav select {flex:1}
-    .shop-nav button {padding:8px 3px}
-    .shop-nav [data-panel=rx] {grid-row:2;grid-column:1}
+
+.assistant-page .logo {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    font-size: 20px;
+    box-shadow: 0 6px 16px rgba(37, 99, 235, 0.22);
+    animation: none;
 }
-@media(max-height:650px){.suggestions-container,.voice-panel{display:none}.topbar{min-height:0;padding:6px}.topbar .brand{display:none}}
-.text-input-panel .chat-input {min-width:0}
-.text-input-panel .send-btn {flex-shrink:0}
-#sessionNameText {max-width:120px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-@media(max-width:390px) {
-    .text-input-panel {gap:6px;padding-inline:8px}
-    .text-input-panel .chat-input {padding-inline:9px}
-    .shop-nav button {font-size:11px}
+
+.assistant-page .brand h3 {
+    font-family: 'Outfit', sans-serif;
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+    color: #0f172a;
+}
+
+.assistant-page .brand span {
+    font-size: 12px;
+    color: #64748b;
+}
+
+.assistant-page .status-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.assistant-page .session-badge {
+    border: 1px solid rgba(37, 99, 235, 0.18);
+    padding: 7px 14px;
+    font-size: 13px;
+    background: rgba(37, 99, 235, 0.07);
+    cursor: pointer;
+    box-shadow: none;
+}
+
+.assistant-page .status-badge {
+    padding: 7px 14px;
+    font-size: 12.5px;
+    border: 1px solid rgba(15, 23, 42, 0.07);
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+}
+
+.assistant-page .dot {
+    width: 8px;
+    height: 8px;
+}
+
+.btn-icon-logout {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border-radius: 50px;
+    border: 1px solid rgba(239, 68, 68, 0.25);
+    background: rgba(239, 68, 68, 0.05);
+    color: #dc2626;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.btn-icon-logout:hover {
+    background: #ef4444;
+    color: #fff;
+    border-color: #ef4444;
+}
+
+/* ============================================================
+   SHOP NAV
+============================================================ */
+
+.shop-nav {
+    background: rgba(255, 255, 255, 0.78);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+    padding: 8px 28px;
+}
+
+.shop-nav-inner {
+    max-width: 960px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.shop-nav .language,
+.shop-nav-buttons,
+.shop-row,
+.shop-line,
+#shopDialog header,
+.shop-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.shop-nav .language {
+    font-size: 13px;
+    color: #475569;
+    font-weight: 600;
+    margin: 0;
+}
+
+.shop-nav select,
+.shop-nav button,
+#shopDialog button,
+#shopDialog input,
+#shopDialog select {
+    border: 1px solid #d5e0f2;
+    border-radius: 10px;
+    background: #fff;
+    font: inherit;
+    padding: 7px 12px;
+    color: #1e3a8a;
+    line-height: 1.35;
+    cursor: pointer;
+    min-width: 0;
+    transition: all 0.18s ease;
+}
+
+.shop-nav button,
+.shop-nav select,
+#shopDialog button {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.shop-nav button:hover,
+#shopDialog button:hover {
+    background: #eff6ff;
+    border-color: #93c5fd;
+}
+
+.shop-nav b:not(:empty) {
+    background: rgba(255, 255, 255, 0.25);
+    border-radius: 999px;
+    padding: 1px 7px;
+    font-size: 11px;
+}
+
+.shop-nav [data-panel=alerts] b:not(:empty) {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
+.shop-nav [data-panel=cart],
+#shopDialog .primary {
+    background: linear-gradient(135deg, #2563eb, #4f46e5);
+    color: #fff;
+    border-color: transparent;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.2);
+}
+
+.shop-nav [data-panel=cart]:hover,
+#shopDialog .primary:hover {
+    filter: brightness(1.06);
+    background: linear-gradient(135deg, #1d4ed8, #4338ca);
+}
+
+#alertBanner {
+    font-size: 13px;
+    font-weight: 600;
+    color: #1e40af;
+    background: linear-gradient(90deg, #dbeafe, #e0e7ff);
+    padding: 8px 16px;
+    text-align: center;
+    cursor: pointer;
+    border-bottom: 1px solid #bfdbfe;
+}
+
+/* ============================================================
+   CENTERED CHAT STAGE
+============================================================ */
+
+.assistant-page .chat-container {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 24px 20px 12px;
+}
+
+.assistant-page .assistant-row,
+.assistant-page .user-row {
+    margin-bottom: 20px;
+    align-items: flex-start;
+}
+
+.assistant-page .avatar {
+    width: 38px;
+    height: 38px;
+    font-size: 17px;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.1);
+}
+
+.assistant-page .assistant-avatar {
+    margin-right: 12px;
+}
+
+.assistant-page .user-avatar {
+    margin-left: 12px;
+}
+
+.assistant-page .message {
+    max-width: 680px;
+    padding: 14px 18px;
+    border-radius: 18px;
+    line-height: 1.6;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+}
+
+.assistant-page .assistant-message {
+    background: #ffffff;
+    border: 1px solid rgba(15, 23, 42, 0.06);
+    border-top-left-radius: 6px;
+}
+
+.assistant-page .user-message {
+    border-top-right-radius: 6px;
+}
+
+.assistant-page .message-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 5px;
+}
+
+.assistant-page .message h6 {
+    margin: 0;
+    font-size: 12px;
+    letter-spacing: 0.2px;
+    text-transform: uppercase;
+    opacity: 0.72;
+}
+
+.assistant-page .msg-copy-btn {
+    border: none;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 13px;
+    padding: 2px 5px;
+    border-radius: 6px;
+    cursor: pointer;
+    line-height: 1;
+    transition: color 0.15s ease, background 0.15s ease;
+}
+
+.assistant-page .msg-copy-btn:hover {
+    color: #2563eb;
+    background: rgba(37, 99, 235, 0.08);
+}
+
+.assistant-page .message p {
+    font-size: 14.5px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.assistant-page .time {
+    margin-top: 5px;
+    margin-left: 6px;
+    font-size: 11px;
+}
+
+.assistant-page .thinking {
+    width: 100%;
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 0 20px 14px;
+    gap: 12px;
+}
+
+.assistant-page .thinking-box {
+    padding: 13px 18px;
+    border-radius: 16px;
+    border: 1px solid rgba(15, 23, 42, 0.06);
+}
+
+.assistant-page .thinking-box span {
+    width: 8px;
+    height: 8px;
+}
+
+/* ============================================================
+   UNIFIED COMPOSER DOCK
+============================================================ */
+
+.composer-dock {
+    width: 100%;
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 4px 20px 16px;
+    flex-shrink: 0;
+}
+
+.assistant-page .suggestions-container {
+    padding: 4px 2px 10px;
+    gap: 8px;
+}
+
+.assistant-page .suggestion-chip {
+    padding: 7px 14px;
+    font-size: 12.5px;
+    border: 1px solid rgba(37, 99, 235, 0.16);
+    background: rgba(255, 255, 255, 0.9);
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+}
+
+.composer-card {
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(37, 99, 235, 0.14);
+    border-radius: 20px;
+    box-shadow: 0 10px 32px rgba(15, 23, 42, 0.08);
+    overflow: hidden;
+}
+
+.voice-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 16px;
+    background: rgba(241, 245, 249, 0.72);
+    border-bottom: 1px solid rgba(15, 23, 42, 0.05);
+    min-height: 34px;
+}
+
+.voice-strip-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.voice-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #3b82f6;
+    flex-shrink: 0;
+}
+
+.assistant-page #voiceStatus {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #334155;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.assistant-page .wave {
+    height: 20px;
+    gap: 3px;
+    flex-shrink: 0;
+}
+
+.assistant-page .wave span {
+    width: 3.5px;
+}
+
+.assistant-page .text-input-panel {
+    padding: 10px 12px;
+    gap: 8px;
+    background: transparent;
+    border-top: none;
+}
+
+.assistant-page .chat-input {
+    height: 44px;
+    border-radius: 14px;
+    border: 1.5px solid #e2e8f0;
+    padding: 0 14px;
+    font-family: inherit;
+    font-size: 14.5px;
+    min-width: 0;
+    background: #f8fafc;
+}
+
+.assistant-page .chat-input:focus {
+    background: #fff;
+}
+
+.assistant-page .action-circle-btn {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    font-size: 16px;
+}
+
+.assistant-page .send-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 13px;
+    flex-shrink: 0;
+}
+
+.assistant-page .send-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.voice-pill-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 42px;
+    padding: 0 14px;
+    border-radius: 12px;
+    border: 1px solid transparent;
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: all 0.2s ease;
+}
+
+.voice-start {
+    background: rgba(37, 99, 235, 0.09);
+    color: #1d4ed8;
+    border-color: rgba(37, 99, 235, 0.2);
+}
+
+.voice-start:hover:not(:disabled) {
+    background: #2563eb;
+    color: #fff;
+}
+
+.voice-start:disabled {
+    display: none;
+}
+
+.voice-stop {
+    background: #ef4444;
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(239, 68, 68, 0.25);
+}
+
+.voice-stop:hover:not(:disabled) {
+    background: #dc2626;
+}
+
+.voice-stop:disabled {
+    display: none;
+}
+
+/* ============================================================
+   SHOP MODAL
+============================================================ */
+
+#shopDialog {
+    position: fixed;
+    inset: 0;
+    border: 0;
+    border-radius: 22px;
+    margin: auto;
+    width: min(640px, 95vw);
+    max-height: 88dvh;
+    box-shadow: 0 28px 80px rgba(15, 23, 42, 0.28);
+    color: #0f172a;
+    background: #fff;
+    font-size: 14px;
+    padding: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+#shopDialog:not([open]) {
+    display: none;
+}
+
+#shopDialog[open] {
+    animation: modalPop 0.18s ease-out;
+}
+
+@keyframes modalPop {
+    from { opacity: 0; transform: translateY(10px) scale(0.985); }
+    to { opacity: 1; transform: none; }
+}
+
+#shopDialog::backdrop {
+    background: rgba(15, 23, 42, 0.55);
+    backdrop-filter: blur(5px);
+}
+
+#shopDialog header {
+    padding: 15px 22px;
+    justify-content: space-between;
+    background: #fff;
+    border-bottom: 1px solid #e2e8f0;
+    flex-shrink: 0;
+}
+
+#shopDialog h2 {
+    font-family: 'Outfit', sans-serif;
+    font-size: 19px;
+    font-weight: 700;
+    margin: 0;
+}
+
+#shopDialog #closeShop {
+    font-size: 22px;
+    padding: 2px 10px;
+    color: #475569;
+    border-radius: 10px;
+}
+
+.shop-tabs {
+    display: flex;
+    gap: 6px;
+    padding: 10px 22px;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    overflow-x: auto;
+    flex-shrink: 0;
+}
+
+.shop-tabs button {
+    border: 1px solid transparent;
+    background: transparent;
+    color: #475569;
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.shop-tabs button:hover {
+    background: #e2e8f0;
+    color: #0f172a;
+}
+
+.shop-tabs button.active {
+    background: #2563eb;
+    color: #fff;
+    border-color: #2563eb;
+}
+
+#shopDialog button:disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+
+#shopDialog #feedback:not(:empty) {
+    background: #fef3c7;
+    color: #92400e;
+    font-weight: 500;
+    padding: 10px 22px;
+    border-bottom: 1px solid #fde68a;
+    flex-shrink: 0;
+}
+
+#shopBody {
+    padding: 18px 22px 24px;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+    flex: 1;
+}
+
+#shopBody p,
+#shopDialog small {
+    font-size: 13px;
+    color: #475569;
+    line-height: 1.55;
+    display: block;
+    margin: 4px 0 8px;
+}
+
+.stock-pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    margin-left: 6px;
+}
+
+.stock-in { background: #dcfce7; color: #166534; }
+.stock-low { background: #fef3c7; color: #92400e; }
+.stock-out { background: #fee2e2; color: #991b1b; }
+
+#shopDialog .shop-row {
+    padding: 14px 0;
+    border-bottom: 1px solid #e2e8f0;
+    justify-content: space-between;
+    flex-wrap: wrap;
+}
+
+#shopDialog .shop-row > div:first-child {
+    flex: 1;
+    min-width: min(215px, 100%);
+}
+
+#shopDialog .shop-line {
+    justify-content: space-between;
+    flex-wrap: wrap;
+    margin: 12px 0;
+}
+
+#shopDialog .shop-actions {
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+#shopDialog .shop-actions button {
+    padding: 7px 11px;
+}
+
+#shopDialog .shop-actions input {
+    width: 70px;
+    margin: 0;
+}
+
+#shopDialog label {
+    display: block;
+    margin: 12px 0;
+    font-weight: 600;
+}
+
+#shopDialog input,
+#shopDialog select {
+    color: #0f172a;
+    width: 100%;
+    margin: 5px 0;
+    cursor: auto;
+    font-size: 15px;
+}
+
+#shopDialog input[type=checkbox] {
+    width: 18px;
+    height: 18px;
+    vertical-align: middle;
+    margin-right: 6px;
+    accent-color: #2563eb;
+}
+
+#shopDialog .wide {
+    width: 100%;
+    padding: 12px;
+}
+
+#shopDialog .notice {
+    background: #eff6ff;
+    color: #1e40af;
+    border: 1px solid #bfdbfe;
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin: 10px 0;
+}
+
+#shopDialog .danger {
+    color: #b91c1c;
+    border-color: #fecaca;
+}
+
+#shopDialog .danger:hover {
+    background: #fef2f2;
+}
+
+#shopDialog .money {
+    font-weight: 700;
+    font-size: 17px;
+}
+
+#shopDialog #results {
+    min-height: 180px;
+}
+
+#sessionNameText {
+    max-width: 120px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* ============================================================
+   RESPONSIVE ADJUSTMENTS
+============================================================ */
+
+@media (max-width: 800px) {
+    .assistant-page .topbar {
+        padding: 8px 14px;
+    }
+    .shop-nav {
+        padding: 8px 12px;
+    }
+    .shop-nav button,
+    .shop-nav select {
+        font-size: 12px;
+        padding: 6px 9px;
+    }
+    .shop-nav .language span {
+        display: none;
+    }
+    .composer-dock {
+        padding: 4px 10px 10px;
+    }
+    .assistant-page .chat-container {
+        padding: 14px 12px 8px;
+    }
+    #shopBody {
+        padding: 14px 16px 18px;
+    }
+}
+
+@media (max-width: 640px) {
+    .voice-pill-btn {
+        display: none !important;
+    }
+    .assistant-page .mobile-only-btn {
+        display: flex !important;
+    }
+    .btn-icon-logout span {
+        display: none;
+    }
+    .btn-icon-logout {
+        padding: 7px 10px;
+    }
+}
+
+@media (max-width: 576px) {
+    .assistant-page .topbar {
+        flex-direction: row;
+        min-height: 56px;
+        gap: 8px;
+    }
+    .assistant-page .brand span {
+        display: none;
+    }
+    .assistant-page .brand h3 {
+        font-size: 16px;
+    }
+    .assistant-page .logo {
+        width: 34px;
+        height: 34px;
+        font-size: 17px;
+    }
+    .assistant-page .session-badge,
+    .assistant-page .status-badge {
+        padding: 5px 10px;
+        font-size: 11.5px;
+    }
+    .assistant-page .message {
+        max-width: 90%;
+        padding: 12px 14px;
+    }
+}
+
+@media (max-height: 620px) {
+    .assistant-page .suggestions-container,
+    .voice-strip {
+        display: none;
+    }
 }

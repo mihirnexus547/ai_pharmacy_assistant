@@ -54,7 +54,12 @@
             const add = m.stock > 0 ?
                 (qty >= m.stock ? button("cart","In cart",m.id) : button("add",qty ? `Add · ${qty} in cart` : "Add", m.id,"primary"))
                 : button("watch","Notify me",m.id,"primary");
-            return `<div class="shop-row"><div>${label(m)}${money(m.paise)} per unit · ${m.stock>0 ? m.stock+" left":"Out of stock"}</div>
+            const stockBadge = m.stock === 0
+                ? '<span class="stock-pill stock-out">Out of stock</span>'
+                : m.stock <= 10
+                    ? `<span class="stock-pill stock-low">${m.stock} left</span>`
+                    : `<span class="stock-pill stock-in">${m.stock} in stock</span>`;
+            return `<div class="shop-row"><div>${label(m)}${money(m.paise)} per unit ${stockBadge}</div>
                 <div class="shop-actions">${button("schedule","Remind me",m.id)}${add}</div></div>`;
         }).join("") || "<p>No matching product. Try the brand or generic name.</p>";
         if (list.length===100) byId("results").insertAdjacentHTML("beforeend","<p>Showing the first 100 matches. Search to narrow results.</p>");
@@ -142,6 +147,9 @@
         panel = next;
         feedback.textContent = "";
         byId("panelTitle").textContent = titles[next];
+        document.querySelectorAll("#shopTabs [data-tab]").forEach(btn => {
+            btn.classList.toggle("active", btn.dataset.tab === next);
+        });
         ({catalog,cart,alerts,rx,schedule})[next]?.();
         if (!dialog.open) dialog.showModal();
         dialog.scrollTop=0;
@@ -230,6 +238,10 @@
         refresh().then(()=>show(name)).catch(report);
     }
     document.querySelectorAll("[data-panel]").forEach(btn=>btn.onclick=()=>openPanel(btn.dataset.panel));
+    document.querySelectorAll("#shopTabs [data-tab]").forEach(btn=>btn.onclick=()=>{
+        if (busy || !state) return;
+        show(btn.dataset.tab);
+    });
     byId("closeShop").onclick=()=>{if (!busy) dialog.close();};
     dialog.oncancel=e=>{if(busy)e.preventDefault();};
     body.onclick=e=>{

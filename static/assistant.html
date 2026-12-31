@@ -26,10 +26,10 @@
         href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
     >
 
-    <!-- Google Font -->
+    <!-- Google Fonts -->
 
     <link
-        href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
         rel="stylesheet"
     >
 
@@ -40,10 +40,10 @@
         href="/static/styles.css"
     >
 
-    <link rel="stylesheet" href="/static/shop.css">
+    <link rel="stylesheet" href="/static/shop.css?v=2">
 </head>
 
-<body>
+<body class="assistant-page">
 
 <div class="app-container">
 
@@ -61,10 +61,10 @@
 
             <div>
 
-                <h3>AI Pharmacy Assistant</h3>
+                <h3>PharmAssist</h3>
 
                 <span>
-                    Voice & Text Powered Pharmacy Agent
+                    Voice &amp; Text Pharmacy Assistant
                 </span>
 
             </div>
@@ -73,16 +73,10 @@
 
         <div class="status-wrapper">
 
-            <div class="session-badge me-2" id="sessionBadge" style="cursor: pointer;" title="Click to change Session ID">
+            <button type="button" class="session-badge" id="sessionBadge" title="Click to switch Session ID">
                 <i class="bi bi-person-fill"></i>
                 <span id="sessionNameText">Default</span>
-            </div>
-
-            <button id="logoutBtn" class="btn btn-outline-danger btn-sm me-3" style="border-radius: 50px; display: flex; align-items: center; gap: 5px; font-weight: 600; padding: 8px 16px;" title="Logout and switch user">
-                <i class="bi bi-box-arrow-right"></i>
-                Logout
             </button>
-
 
             <div
                 class="status-badge disconnected"
@@ -95,33 +89,54 @@
 
             </div>
 
+            <button type="button" id="logoutBtn" class="btn-icon-logout" title="Logout and switch user" aria-label="Logout">
+                <i class="bi bi-box-arrow-right"></i>
+                <span>Logout</span>
+            </button>
+
         </div>
 
     </header>
 
 
     <nav class="shop-nav" aria-label="Pharmacy services">
-        <label class="language"><span>Language</span>
-            <select id="language" aria-label="Voice and text language">
-                <option value="auto">Auto-detect</option>
-                <option value="en">English</option>
-                <option value="hi">हिन्दी</option>
-                <option value="gu">ગુજરાતી</option>
-                <option value="mr">मराठी</option>
-                <option value="hinglish">Hinglish</option>
-            </select>
-        </label>
-        <button data-panel="catalog"><i class="bi bi-capsule"></i> Medicines</button>
-        <button data-panel="rx"><i class="bi bi-camera"></i> Prescription</button>
-        <button data-panel="alerts"><i class="bi bi-bell"></i> Alerts <b id="unread"></b></button>
-        <button data-panel="cart"><i class="bi bi-cart3"></i> Cart <b id="cartCount">0</b></button>
+        <div class="shop-nav-inner">
+            <label class="language">
+                <i class="bi bi-translate"></i>
+                <span>Language</span>
+                <select id="language" aria-label="Voice and text language">
+                    <option value="auto">Auto-detect</option>
+                    <option value="en">English</option>
+                    <option value="hi">हिन्दी</option>
+                    <option value="gu">ગુજરાતી</option>
+                    <option value="mr">मराठी</option>
+                    <option value="hinglish">Hinglish</option>
+                </select>
+            </label>
+            <div class="shop-nav-buttons">
+                <button type="button" data-panel="catalog"><i class="bi bi-capsule"></i> Medicines</button>
+                <button type="button" data-panel="rx"><i class="bi bi-camera"></i> Prescription</button>
+                <button type="button" data-panel="alerts"><i class="bi bi-bell"></i> Alerts <b id="unread"></b></button>
+                <button type="button" data-panel="cart"><i class="bi bi-cart3"></i> Cart <b id="cartCount">0</b></button>
+            </div>
+        </div>
     </nav>
     <div role="status" id="alertBanner" hidden></div>
     <dialog id="shopDialog" aria-labelledby="panelTitle">
-        <header><h2 id="panelTitle"></h2><button id="closeShop" aria-label="Close">×</button></header>
+        <header>
+            <h2 id="panelTitle"></h2>
+            <button type="button" id="closeShop" aria-label="Close">×</button>
+        </header>
+        <div class="shop-tabs" id="shopTabs" role="tablist" aria-label="Pharmacy panels">
+            <button type="button" data-tab="catalog"><i class="bi bi-capsule"></i> Medicines</button>
+            <button type="button" data-tab="cart"><i class="bi bi-cart3"></i> Cart</button>
+            <button type="button" data-tab="alerts"><i class="bi bi-bell"></i> Alerts</button>
+            <button type="button" data-tab="rx"><i class="bi bi-camera"></i> Rx</button>
+        </div>
         <div id="feedback" role="status"></div>
         <div id="shopBody"></div>
     </dialog>
+
     <!-- ================= CHAT ================= -->
 
     <main
@@ -156,118 +171,68 @@
 
     </div>
 
-    <!-- ================= SUGGESTIONS ================= -->
+    <!-- ================= COMPOSER DOCK ================= -->
 
-    <div class="suggestions-container" id="suggestionsContainer">
-
-        <div class="suggestion-chip" data-msg="Check stock of Paracetamol">💊 Check Paracetamol Stock</div>
-
-        <div class="suggestion-chip" data-msg="Add 5 units of Ibuprofen to my cart">📦 Add Ibuprofen to cart</div>
-
-        <div class="suggestion-chip" data-msg="What are the pharmacy opening hours?">🕒 Opening Hours</div>
-
-        <div class="suggestion-chip" data-msg="Search for Amoxicillin">🔍 Search Amoxicillin</div>
-
-    </div>
-
-    <!-- ================= TEXT INPUT ================= -->
-
-    <div class="text-input-panel">
-
-        <button id="clearBtnMobile" class="action-circle-btn mobile-only-btn" title="Clear Chat">
-            <i class="bi bi-trash"></i>
-        </button>
-
-        <input type="text" id="textInput" class="chat-input" placeholder="Type a message here..." autocomplete="off">
-
-        <button id="micBtnMobile" class="action-circle-btn mobile-only-btn" title="Start Listening">
-            <i class="bi bi-mic-fill"></i>
-        </button>
-
-        <button id="sendBtn" aria-label="Send message" class="send-btn">
-
-            <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="currentColor"><path d="M2 3l20 9L2 21l2-8 11-1-11-1z"/></svg>
-
-        </button>
-
-    </div>
-
-    <!-- ================= VOICE ================= -->
-
-    <section class="voice-panel">
-
-        <div class="voice-status">
-
-            <div>
-
-                <strong id="voiceStatus">
-
-                    Ready
-
-                </strong>
-
-            </div>
-
-            <div
-                class="wave"
-                id="waveform"
-                style="opacity: 0.3;"
-            >
-
-                <span></span>
-                <span></span>
-                <span></span>
-                <span></span>
-                <span></span>
-                <span></span>
-                <span></span>
-                <span></span>
-
-            </div>
-
+    <div class="composer-dock">
+        <div class="suggestions-container" id="suggestionsContainer">
+            <div class="suggestion-chip" data-msg="Check stock of Paracetamol">💊 Check Paracetamol Stock</div>
+            <div class="suggestion-chip" data-msg="Add 5 units of Ibuprofen to my cart">🛒 Add Ibuprofen to Cart</div>
+            <div class="suggestion-chip" data-msg="What are the side effects of Amoxicillin?">📘 Amoxicillin Info</div>
+            <div class="suggestion-chip" data-msg="What are the pharmacy opening hours?">🕒 Opening Hours</div>
         </div>
 
-    </section>
+        <div class="composer-card">
+            <div class="voice-strip">
+                <div class="voice-strip-left">
+                    <span class="voice-dot"></span>
+                    <strong id="voiceStatus">Ready for voice or text</strong>
+                </div>
+                <div
+                    class="wave"
+                    id="waveform"
+                    style="opacity: 0.35;"
+                >
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </div>
+            </div>
 
-    <!-- ================= CONTROLS ================= -->
+            <div class="text-input-panel">
+                <button type="button" id="clearBtn" class="action-circle-btn" title="Clear Chat" aria-label="Clear Chat">
+                    <i class="bi bi-trash"></i>
+                </button>
+                <button type="button" id="clearBtnMobile" class="action-circle-btn d-none" title="Clear Chat" aria-hidden="true" tabindex="-1">
+                    <i class="bi bi-trash"></i>
+                </button>
 
-    <footer class="controls">
+                <input type="text" id="textInput" class="chat-input" placeholder="Ask about medicines, stock, or reservations..." autocomplete="off">
 
-        <button
-            id="startBtn"
-            class="btn btn-primary control-btn"
-        >
+                <button type="button" id="startBtn" class="voice-pill-btn voice-start" title="Start Voice Chat">
+                    <i class="bi bi-mic-fill"></i>
+                    <span>Speak</span>
+                </button>
 
-            <i class="bi bi-mic-fill"></i>
+                <button type="button" id="stopBtn" class="voice-pill-btn voice-stop" title="Stop Voice Chat" disabled>
+                    <i class="bi bi-stop-fill"></i>
+                    <span>Stop</span>
+                </button>
 
-            Start Listening
+                <button type="button" id="micBtnMobile" class="action-circle-btn mobile-only-btn" title="Start Listening" aria-label="Toggle Microphone">
+                    <i class="bi bi-mic-fill"></i>
+                </button>
 
-        </button>
-
-        <button
-            id="stopBtn"
-            class="btn btn-danger control-btn"
-            disabled
-        >
-
-            <i class="bi bi-stop-fill"></i>
-
-            Stop
-
-        </button>
-
-        <button
-            id="clearBtn"
-            class="btn btn-outline-secondary control-btn"
-        >
-
-            <i class="bi bi-trash"></i>
-
-            Clear Chat
-
-        </button>
-
-    </footer>
+                <button type="button" id="sendBtn" aria-label="Send message" class="send-btn" title="Send message">
+                    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="M2 3l20 9L2 21l2-8 11-1-11-1z"/></svg>
+                </button>
+            </div>
+        </div>
+    </div>
 
 </div>
 
@@ -291,11 +256,8 @@
     </div>
 </div>
 
-<script src="/static/script.js?v=5"></script>
-<script src="/static/shop.js"></script>
-
-
-
+<script src="/static/script.js?v=6"></script>
+<script src="/static/shop.js?v=2"></script>
 
 </body>
 
