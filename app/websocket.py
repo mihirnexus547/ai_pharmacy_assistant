@@ -2,6 +2,8 @@
 WebSocket endpoint for the AI Pharmacy Assistant.
 """
 
+import time
+
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from services.conversation import conversation_service
@@ -39,6 +41,7 @@ async def websocket_endpoint(websocket: WebSocket):
                 f"[{session_id}] USER: {message}"
             )
 
+            ws_start = time.perf_counter()
             response = conversation_service.chat(
                 session_id=session_id,
                 message=message,
@@ -49,6 +52,8 @@ async def websocket_endpoint(websocket: WebSocket):
                     "response": response
                 }
             )
+            ws_ms = (time.perf_counter() - ws_start) * 1000
+            logger.info(f"[{session_id}] [Latency] WebSocket /ws E2E took: {ws_ms:.2f} ms")
 
     except WebSocketDisconnect:
 

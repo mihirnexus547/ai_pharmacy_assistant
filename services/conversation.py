@@ -2,9 +2,12 @@
 Conversation service using LangGraph.
 """
 
+import time
+
 from services.agent import agent
 from services.logger import logger
 from app.config import settings
+from utils.latency import LLMLatencyCallback
 
 
 _MISSING_KEY_MSG = (
@@ -71,6 +74,8 @@ class ConversationService:
             logger.warning(f"[{session_id}] ASSISTANT (API Key missing/dummy): {_MISSING_KEY_MSG}")
             return _MISSING_KEY_MSG
 
+        cb = LLMLatencyCallback(session_id)
+        agent_start = time.perf_counter()
         try:
 
             response = agent.invoke(
@@ -85,7 +90,8 @@ class ConversationService:
                 config={
                     "configurable": {
                         "thread_id": session_id,
-                    }
+                    },
+                    "callbacks": [cb],
                 },
             )
 
@@ -104,6 +110,13 @@ class ConversationService:
             import traceback
             traceback.print_exc()
             raise
+        finally:
+            total_ms = (time.perf_counter() - agent_start) * 1000
+            overhead_ms = max(0.0, total_ms - cb.llm_total_ms - cb.tool_total_ms)
+            logger.info(
+                f"[{session_id}] [Latency] Agent Breakdown | total={total_ms:.2f} ms | "
+                f"llm={cb.llm_total_ms:.2f} ms | tools={cb.tool_total_ms:.2f} ms | overhead={overhead_ms:.2f} ms"
+            )
 
     def stream_chat(
         self,
@@ -121,6 +134,8 @@ class ConversationService:
             yield _MISSING_KEY_MSG
             return
 
+        cb = LLMLatencyCallback(session_id)
+        agent_start = time.perf_counter()
         try:
 
             stream = agent.stream(
@@ -135,7 +150,8 @@ class ConversationService:
                 config={
                     "configurable": {
                         "thread_id": session_id,
-                    }
+                    },
+                    "callbacks": [cb],
                 },
                 stream_mode="messages",
             )
@@ -155,6 +171,13 @@ class ConversationService:
                 yield _INVALID_KEY_MSG
                 return
             logger.exception("Streaming failed.")
+        finally:
+            total_ms = (time.perf_counter() - agent_start) * 1000
+            overhead_ms = max(0.0, total_ms - cb.llm_total_ms - cb.tool_total_ms)
+            logger.info(
+                f"[{session_id}] [Latency] Agent Stream Breakdown | total={total_ms:.2f} ms | "
+                f"llm={cb.llm_total_ms:.2f} ms | tools={cb.tool_total_ms:.2f} ms | overhead={overhead_ms:.2f} ms"
+            )
 
 
 conversation_service = ConversationService()

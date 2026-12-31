@@ -7,6 +7,7 @@ from langchain_core.tools import tool
 
 from database.database import SessionLocal
 from database import crud
+from utils.latency import measure_latency
 from utils.phone import validate_and_normalize_phone
 
 
@@ -43,26 +44,26 @@ def register_customer(name: str, phone: str) -> str:
     db = SessionLocal()
 
     try:
+        with measure_latency("SQL Execution (register_customer)"):
+            customer = crud.get_customer_by_phone(db, phone)
 
-        customer = crud.get_customer_by_phone(db, phone)
+            if customer:
+                return (
+                    f"Customer already exists.\n"
+                    f"Name: {customer.name}\n"
+                    f"Phone: {customer.phone}"
+                )
 
-        if customer:
-            return (
-                f"Customer already exists.\n"
-                f"Name: {customer.name}\n"
-                f"Phone: {customer.phone}"
+            customer = crud.create_customer(
+                db=db,
+                name=name,
+                phone=phone,
             )
 
-        customer = crud.create_customer(
-            db=db,
-            name=name,
-            phone=phone,
-        )
-
-        return (
-            f"Customer registered successfully.\n"
-            f"Customer ID: {customer.id}"
-        )
+            return (
+                f"Customer registered successfully.\n"
+                f"Customer ID: {customer.id}"
+            )
 
     finally:
         db.close()
@@ -81,17 +82,17 @@ def get_customer(phone: str) -> str:
     db = SessionLocal()
 
     try:
+        with measure_latency("SQL Execution (get_customer)"):
+            customer = crud.get_customer_by_phone(db, phone)
 
-        customer = crud.get_customer_by_phone(db, phone)
+            if not customer:
+                return "Customer not found."
 
-        if not customer:
-            return "Customer not found."
-
-        return (
-            f"Customer ID: {customer.id}\n"
-            f"Name: {customer.name}\n"
-            f"Phone: {customer.phone}"
-        )
+            return (
+                f"Customer ID: {customer.id}\n"
+                f"Name: {customer.name}\n"
+                f"Phone: {customer.phone}"
+            )
 
     finally:
         db.close()
@@ -110,18 +111,18 @@ def update_customer(phone: str, name: str) -> str:
     db = SessionLocal()
 
     try:
+        with measure_latency("SQL Execution (update_customer)"):
+            customer = crud.get_customer_by_phone(db, phone)
 
-        customer = crud.get_customer_by_phone(db, phone)
+            if not customer:
+                return "Customer not found."
 
-        if not customer:
-            return "Customer not found."
+            customer.name = name
 
-        customer.name = name
+            db.commit()
+            db.refresh(customer)
 
-        db.commit()
-        db.refresh(customer)
-
-        return "Customer updated successfully."
+            return "Customer updated successfully."
 
     finally:
         db.close()

@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from database.database import SessionLocal
 from database.models import Medicine
 from app.config import settings
+from utils.latency import measure_latency
 
 # Absolute path to knowledge base directory
 KB_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "knowledge_base")
@@ -63,6 +64,11 @@ def get_drug_knowledge(medicine_name: str) -> str:
     """
     Retrieve detailed medical knowledge (uses, dosage, side effects, precautions) for a specific drug name or generic name.
     """
+    with measure_latency("RAG Retrieval (get_drug_knowledge)"):
+        return _lookup_drug_knowledge(medicine_name)
+
+
+def _lookup_drug_knowledge(medicine_name: str) -> str:
     if not os.path.exists(KB_DIR):
         return "Knowledge base directory not found."
 

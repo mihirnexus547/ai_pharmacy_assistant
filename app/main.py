@@ -3,12 +3,14 @@ FastAPI application.
 """
 
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, HTTPException
+import time
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from schemas.chat import ChatRequest, ChatResponse
 from services.conversation import conversation_service
+from services.logger import logger
 
 from app.websocket import router as websocket_router
 from app.audio_ws import router as audio_router
@@ -43,6 +45,16 @@ app = FastAPI(
     description="AI-powered Pharmacy Assistant using LangGraph and Groq",
     lifespan=lifespan,
 )
+
+
+@app.middleware("http")
+async def log_request_latency(request: Request, call_next):
+    start = time.perf_counter()
+    response = await call_next(request)
+    ms = (time.perf_counter() - start) * 1000
+    response.headers["X-Process-Time-Ms"] = f"{ms:.2f}"
+    logger.info(f"[Latency] HTTP {request.method} {request.url.path} ({response.status_code}) took: {ms:.2f} ms")
+    return response
 
 # Existing websocket (keep it)
 app.include_router(websocket_router)

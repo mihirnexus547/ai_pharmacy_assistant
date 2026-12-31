@@ -3,10 +3,12 @@ WebSocket endpoint for browser voice chat.
 """
 
 import asyncio
+import time
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from providers.deepgram import DeepgramClient
+from services.logger import logger
 from services.voice import voice_service
 
 router = APIRouter()
@@ -24,6 +26,7 @@ async def websocket_audio(websocket: WebSocket, session_id: str = "browser"):
 
     async def transcript_worker():
         accumulated_transcript = []
+        speech_start_time = None
         while True:
             try:
                 message = await dg.get_message()
@@ -38,6 +41,9 @@ async def websocket_audio(websocket: WebSocket, session_id: str = "browser"):
                 is_final = message.get("is_final", False)
                 speech_final = message.get("speech_final", False)
 
+                if transcript and speech_start_time is None:
+                    speech_start_time = time.perf_counter()
+
                 # Append finalized fragments
                 if transcript and is_final:
                     accumulated_transcript.append(transcript)
@@ -46,6 +52,12 @@ async def websocket_audio(websocket: WebSocket, session_id: str = "browser"):
 
                 # If Deepgram signals silence/endpointing is reached
                 if speech_final:
+                    stt_end_time = time.perf_counter()
+                    if speech_start_time is not None:
+                        stt_ms = (stt_end_time - speech_start_time) * 1000
+                        logger.info(f"[{session_id}] [Latency] STT Turn (First Speech -> Final): {stt_ms:.2f} ms")
+                        speech_start_time = None
+
                     full_transcript = " ".join(accumulated_transcript).strip()
                     accumulated_transcript = []  # Reset for next sentence
 
@@ -54,11 +66,14 @@ async def websocket_audio(websocket: WebSocket, session_id: str = "browser"):
 
                     print(f"Processing final voice transcript: '{full_transcript}'")
 
-                    # User finished speaking
+                    # User finished speaking -> measure LLM + Tools
+                    llm_start = time.perf_counter()
                     response = await voice_service.process_transcript(
                         session_id=session_id,
                         transcript=full_transcript,
                     )
+                    llm_ms = (time.perf_counter() - llm_start) * 1000
+                    logger.info(f"[{session_id}] [Latency] Voice Agent (LLM + Tools) took: {llm_ms:.2f} ms")
 
                     if not response:
                         continue
@@ -71,8 +86,11 @@ async def websocket_audio(websocket: WebSocket, session_id: str = "browser"):
                         }
                     )
 
-                    # Generate ONE MP3
+                    # Generate ONE MP3 -> measure TTS
+                    tts_start = time.perf_counter()
                     audio = voice_service.generate_speech(response)
+                    tts_ms = (time.perf_counter() - tts_start) * 1000
+                    logger.info(f"[{session_id}] [Latency] TTS Synthesis (ElevenLabs) took: {tts_ms:.2f} ms")
 
                     print(
                         "Generated audio:",
@@ -82,6 +100,8 @@ async def websocket_audio(websocket: WebSocket, session_id: str = "browser"):
 
                     # Send ONE MP3
                     await websocket.send_bytes(audio)
+                    e2e_ms = (time.perf_counter() - stt_end_time) * 1000
+                    logger.info(f"[{session_id}] [Latency] Browser Voice E2E (Final -> Audio Sent): {e2e_ms:.2f} ms")
                     continue
 
                 # Send intermediate preview to browser
