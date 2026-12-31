@@ -1,7 +1,8 @@
 from services.checkpoints import store
 from langgraph.prebuilt import create_react_agent
 from app.prompts import SYSTEM_PROMPT
-from tools.cart_tools import shopping_cart
+from tools.cart_tools import shopping_cart, view_cart
+from services.cart_replies import verify_web_reply
 from services.languages import LANGUAGES
 from langchain_core.messages import SystemMessage
 from langchain_core.runnables import RunnableConfig
@@ -23,7 +24,7 @@ TOOLS = (
     + ORDER_TOOLS
     + PHARMACY_TOOLS
     + RAG_TOOLS
-    + [shopping_cart]
+    + [shopping_cart, view_cart]
 )
 
 
@@ -45,12 +46,38 @@ def instructions(state, config: RunnableConfig):
         2 to hear the exact cart, then 1 after playback to confirm. Never submit a phone cart
         by voice. Only the keypad handles checkout. Do not call reserve_medicine."""
     elif config["configurable"].get("thread_id", "").startswith("web-"):
-        policy += """ For all website reservations, including single items, use shopping_cart.
-        Ask the user to review and confirm their cart on the website. Contact details are
-        collected at checkout. Do not call reserve_medicine or ask for contact details in chat."""
+        # The legacy phone instructions ask for a number and a direct reservation.
+        # Browser users already have a cart and confirm only in the review form.
+        web = """You are PharmAssist, the pharmacy assistant on this website.
+        Help with inventory, pharmacy policies and pickup reservations. Keep replies short.
+        Search by medicine name alone, using search_medicine even for a single item.
+        Never guess stock, price, strength, manufacturer or a catalog ID. Match the exact
+        brand before generic alternatives. Ask which variant or quantity if ambiguous.
+        When a customer answers your manufacturer question, use the medicine and quantity
+        from the conversation. Search again if you lack IDs. Once the selection is clear
+        immediately call shopping_cart with items, each with medicine_id and quantity.
+        Never treat a read as an addition. For cart contents or reservation status call
+        view_cart. Only the customer can submit using Cart then Confirm reservation.
+        There is no online payment. Never ask for payment, a phone number or a name.
+        Do not rely on previous chat claims about cart contents or order status.
+        Never give individualized medical advice. Refer clinical questions to a pharmacist.
+        Use tools for factual information and never invent tool results.
+        Respond in plain text. Follow the current language selection even if the user
+        types a product name or uses a different language than in previous turns."""
+        return [SystemMessage(content=web + "\n" + policy), *state["messages"]]
     return [SystemMessage(content=SYSTEM_PROMPT + "\n" + policy), *state["messages"]]
 
 
 agent = create_react_agent(
     model=llm, tools=TOOLS, checkpointer=memory, prompt=instructions
+)
+
+web_agent = create_react_agent(
+    model=llm,
+    tools=CUSTOMER_TOOLS + MEDICINE_TOOLS + PHARMACY_TOOLS + RAG_TOOLS
+    + [tool for tool in ORDER_TOOLS if tool.name != "reserve_medicine"]
+    + [shopping_cart, view_cart],
+    checkpointer=memory,
+    prompt=instructions,
+    post_model_hook=verify_web_reply,
 )

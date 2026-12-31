@@ -11,7 +11,7 @@ from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.exc import StaleDataError
 
-from database.models import BasketLine, Cart, Customer, Medicine, Order, OrderStatus
+from database.models import BasketLine, Cart, Customer, Medicine, Order, OrderStatus, WebReceipt
 from utils.phone import validate_and_normalize_phone
 
 
@@ -112,6 +112,26 @@ class Checkout(BaseModel):
         return value.strip()
 
 
+def last_receipt(db, owner):
+    """Look up current order statuses instead of relying on a chat transcript."""
+    lines = (
+        db.query(BasketLine.reference, Order.id, Order.status)
+        .join(Order, Order.id == BasketLine.order_id)
+        .join(WebReceipt, WebReceipt.reference == BasketLine.reference)
+        .filter(WebReceipt.owner == owner)
+    )
+    latest = lines.order_by(Order.id.desc()).first()
+    if not latest:
+        return None
+    return {
+        "reference": latest.reference,
+        "orders": [
+            {"id": row.id, "status": row.status.value}
+            for row in lines.filter(BasketLine.reference == latest.reference).order_by(Order.id)
+        ],
+    }
+
+
 def checkout(db, owner, request: Checkout, existing_only=False):
     try:
         phone = validate_and_normalize_phone(request.phone)
@@ -131,6 +151,8 @@ def checkout(db, owner, request: Checkout, existing_only=False):
             db.add(customer)
             db.flush()
         reference = secrets.token_hex(8).upper()
+        if owner.startswith("web-"):
+            db.add(WebReceipt(owner=owner, reference=reference))
         ids = []
         for key, qty in sorted(cart.items.items(), key=lambda entry: int(entry[0])):
             mid = int(key)

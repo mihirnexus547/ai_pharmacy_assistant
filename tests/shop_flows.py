@@ -123,8 +123,16 @@ class ShopTests(unittest.TestCase):
                 db.query(BasketLine).filter_by(reference=receipt["reference"]).count(),
                 2,
             )
+        self.assertEqual(self.state()["receipt"]["reference"], receipt["reference"])
+        different = self.client.get("/api/shop", headers={"X-Profile": "someone-else"}).json()
+        self.assertIsNone(different["receipt"])
         for _ in range(2):
             cancel_reservation.invoke({"order_id": receipt["orders"][0]})
+        status = self.client.post("/chat", json={
+            "language": "gu", "session_id": "tester", "message": "shu order thai gyo"
+        }).json()["response"]
+        self.assertIn(f"#{receipt['orders'][0]} Cancelled", status)
+        self.assertIn(f"#{receipt['orders'][1]} Reserved", status)
         with SessionLocal() as db:
             self.assertEqual(db.get(Medicine, 1).stock, 10)
 
@@ -320,7 +328,7 @@ class ShopTests(unittest.TestCase):
         from langchain_google_genai import ChatGoogleGenerativeAI
         from langchain_core.messages import AIMessage
         from langchain_core.outputs import ChatGeneration, ChatResult
-        from services.agent import agent
+        from services.agent import web_agent as agent
 
         def generate(messages, **kwargs):
             self.assertIn("Gujarati", messages[0].content)
@@ -344,11 +352,37 @@ class ShopTests(unittest.TestCase):
                 {"messages": [("user", "Add Test4")]},
                 config={
                     "configurable": {"thread_id": self.owner, "language": "gu"},
-                    "recursion_limit": 5,
+                    "recursion_limit": 8,
                 },
             )
-            self.assertEqual(result["messages"][-1].content, "Added.")
+            answer = result["messages"][-1].content
+            self.assertIn("Test4", answer)
+            self.assertIn("Confirm reservation", answer)
+            self.assertIn("કાર્ટ", answer)
         self.assertEqual(self.state()["cart"]["lines"][0]["id"], 4)
+
+    def test_gujarati_cart_claim_requires_saved_items(self):
+        from langchain_google_genai import ChatGoogleGenerativeAI
+        from langchain_core.messages import AIMessage
+        from langchain_core.outputs import ChatGeneration, ChatResult
+        claim = "મેં Zydus ના Paracetamol ને તમારા કાર્ટમાં ઉમેરી દીધું છે. ચુકવણી પૂર્ણ કરો."
+        result = ChatResult(generations=[ChatGeneration(message=AIMessage(content=claim))])
+        data = {"language": "gu", "session_id": "tester", "message": "Zydus"}
+        with patch.object(settings, "GEMINI_API_KEY", "mock"), patch.object(
+            ChatGoogleGenerativeAI, "_generate", return_value=result
+        ):
+            answer = self.client.post("/chat", json=data).json()["response"]
+        self.assertIn("ખાલી", answer)
+        self.assertNotIn("ચુકવણી", answer)
+        self.assertFalse(self.state()["cart"]["lines"])
+        data["message"] = "shu order thai gyo"
+        self.assertIn("રસીદ", self.client.post("/chat", json=data).json()["response"])
+        self.add(2, 3)
+        status = self.client.post("/chat", json=data).json()["response"]
+        self.assertIn("Test2", status)
+        self.assertIn("× 3", status)
+        self.assertIn("Confirm reservation", status)
+        self.assertNotIn("ચુકવણી", status)
 
     def test_voice_socket(self):
         class Speech:

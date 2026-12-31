@@ -4,7 +4,8 @@ Conversation service using LangGraph.
 
 import time
 
-from services.agent import agent
+from services.agent import agent, web_agent
+from services.cart_replies import cart_reply, status_question
 from services.logger import logger
 from app.config import settings
 from utils.latency import LLMLatencyCallback
@@ -93,6 +94,9 @@ class ConversationService:
         language: str = "auto",
     ) -> str:
 
+        browser = session_id.startswith("web-")
+        if browser and status_question(message):
+            return cart_reply(session_id, language, message, status=True)
         if not _has_configured_llm_key():
             logger.warning(
                 f"[{session_id}] ASSISTANT (API Key missing/dummy): {_MISSING_KEY_MSG}"
@@ -103,7 +107,7 @@ class ConversationService:
         agent_start = time.perf_counter()
         try:
 
-            response = agent.invoke(
+            response = (web_agent if browser else agent).invoke(
                 {
                     "messages": [
                         {

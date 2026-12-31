@@ -794,3 +794,18 @@ body.assistant-page {
         display: none;
     }
 }
+
+.assistant-page .chat-review {
+    display: block;
+    margin-top: 12px;
+    padding: 8px 14px;
+    border: 1px solid #bcd5fc;
+    border-radius: 10px;
+    background: #edf5ff;
+    color: #184eb8;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.assistant-page .chat-review:hover { background: #dcecff; }

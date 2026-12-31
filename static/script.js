@@ -137,6 +137,19 @@ function addAssistantMessage(text) {
         </div>
     `;
     wrapper.querySelector("p").textContent = text;
+    if (text.includes("Confirm reservation") || text.includes("Medicines")) {
+        const review = document.createElement("button");
+        review.type = "button";
+        review.className = "chat-review";
+        const cart = text.includes("Confirm reservation");
+        const labels = {
+            gu:["કાર્ટ જુઓ", "દવાઓ જુઓ"], hi:["कार्ट देखें", "दवाएँ देखें"],
+            mr:["कार्ट पहा", "औषधे पहा"], hinglish:["Cart dekhein", "Dawa dekhein"]
+        };
+        review.textContent = (labels[language.value] || ["Review cart", "Browse medicines"])[cart ? 0 : 1];
+        review.onclick = () => document.querySelector(cart ? '[data-panel="cart"]' : '[data-panel="catalog"]').click();
+        wrapper.querySelector(".assistant-message").appendChild(review);
+    }
     const copyBtn = wrapper.querySelector(".msg-copy-btn");
     copyBtn.onclick = async () => {
         try {
@@ -434,6 +447,7 @@ async function startVoiceChat() {
     };
 
     socket.onerror = (err) => {
+        if (active !== socket) return;
         console.error("WebSocket Voice Error:", err);
         setStatus("Connection Error");
         setConnection("Error", "disconnected");
@@ -448,8 +462,8 @@ async function stopVoiceChat() {
     const previous = socket;
     socket = null;
     previous?.close();
-    setStatus("Stopped");
-    setConnection("Disconnected", "disconnected");
+    setStatus("Ready for voice or text");
+    setConnection("Chat ready", "connected");
     lastTranscript = "";
     audioPlayer.pause();
     if (audioPlayer.src) URL.revokeObjectURL(audioPlayer.src);

@@ -218,6 +218,13 @@ class Cart(Base):
     __mapper_args__ = {"version_id_col": version, "version_id_generator": False}
 
 
+class WebReceipt(Base):
+    """Associate web checkouts with the device profile that confirmed them."""
+    __tablename__ = "web_receipts"
+    reference: Mapped[str] = mapped_column(String(32), primary_key=True)
+    owner: Mapped[str] = mapped_column(String(80), index=True)
+
+
 class BasketLine(Base):
     __tablename__ = "basket_lines"
     order_id: Mapped[int] = mapped_column(

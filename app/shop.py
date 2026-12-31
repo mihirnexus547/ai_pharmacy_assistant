@@ -61,6 +61,7 @@ def dashboard(owner=Depends(profile), db: Session = Depends(get_db)):
     )
     return dict(
         cart=shopping.snapshot(db, owner),
+        receipt=shopping.last_receipt(db, owner),
         alerts=[
             dict(
                 id=a.id,

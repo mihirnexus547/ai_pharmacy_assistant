@@ -24,11 +24,13 @@
         return data;
     }
 
+    let refreshId = 0;
     async function refresh() {
         if (!sessionStorage.getItem("session_id")) return;
+        const seq = ++refreshId;
         const profile = SESSION_ID;
         const next = await api();
-        if (SESSION_ID !== profile) return;
+        if (SESSION_ID !== profile || seq !== refreshId) return;
         state = next;
         byId("cartCount").textContent = state.cart.lines.length;
         const count = state.alerts.filter(a=>a.unread).length;
@@ -81,7 +83,10 @@
     function cart() {
         const {lines,total} = state.cart;
         if (!lines.length) {
-            body.innerHTML = "<p>Your cart is empty.</p>"+button("catalog","Browse medicines","","primary");
+            const receipt = state.receipt;
+            const previous = receipt ? '<div class="notice">Latest reservation · ' +
+                receipt.orders.map(o => '#' + o.id + ' ' + escape(o.status)).join(' · ') + '</div>' : '';
+            body.innerHTML = previous + "<p>Your cart is empty.</p>"+button("catalog","Browse medicines","","primary");
             return;
         }
         body.innerHTML = lines.map(m=>`<div class="shop-row"><div>${label(m)}${money(m.paise)} each · ${m.stock} available</div>
@@ -252,10 +257,13 @@
     body.onsubmit=e=>{e.preventDefault();act(e.target.id,null,e.target);};
     banner.onclick=()=>openPanel("alerts");
     function update() {
-        if (!busy && !dialog.open) refresh().catch(()=>{});
+        if (!busy && !dialog.open) refresh().catch(()=>{
+            byId("cartCount").textContent = "–";
+        });
     }
     window.addEventListener("pharmacy:refresh",update);
     window.addEventListener("pharmacy:logout",()=>{
+        ++refreshId;
         state=null; purchased=[]; banner.hidden=true; byId("unread").textContent=""; byId("cartCount").textContent="0";
         search=""; body.replaceChildren(); dialog.close();
     });
