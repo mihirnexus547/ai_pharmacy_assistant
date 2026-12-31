@@ -8,6 +8,9 @@ import enum
 from datetime import datetime
 
 from sqlalchemy import (
+    JSON,
+    LargeBinary,
+    UniqueConstraint,
     DateTime,
     Enum,
     Float,
@@ -16,14 +19,14 @@ from sqlalchemy import (
     String,
     func,
 )
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship, deferred
 
 from database.database import Base
-
 
 # ==========================================================
 # Enum
 # ==========================================================
+
 
 class OrderStatus(str, enum.Enum):
     """Available order statuses."""
@@ -36,6 +39,7 @@ class OrderStatus(str, enum.Enum):
 # ==========================================================
 # Medicine Model
 # ==========================================================
+
 
 class Medicine(Base):
     """Represents a medicine available in the pharmacy."""
@@ -105,6 +109,7 @@ class Medicine(Base):
 # Customer Model
 # ==========================================================
 
+
 class Customer(Base):
     """Represents a pharmacy customer."""
 
@@ -146,6 +151,7 @@ class Customer(Base):
 # ==========================================================
 # Order Model
 # ==========================================================
+
 
 class Order(Base):
     """Represents a medicine reservation."""
@@ -199,3 +205,56 @@ class Order(Base):
             f"medicine={self.medicine_id}, "
             f"quantity={self.quantity})>"
         )
+
+
+# Additive tables so an existing Render database needs no column changes.
+
+
+class Cart(Base):
+    __tablename__ = "shopping_carts"
+    owner: Mapped[str] = mapped_column(String(80), primary_key=True)
+    version: Mapped[str] = mapped_column(String(32))
+    items: Mapped[dict] = mapped_column(JSON)  # medicine id -> units
+    __mapper_args__ = {"version_id_col": version, "version_id_generator": False}
+
+
+class BasketLine(Base):
+    __tablename__ = "basket_lines"
+    order_id: Mapped[int] = mapped_column(
+        ForeignKey("orders.id", ondelete="CASCADE"), primary_key=True
+    )
+    reference: Mapped[str] = mapped_column(String(32), index=True)
+
+
+class Alert(Base):
+    __tablename__ = "medicine_alerts"
+    __table_args__ = (UniqueConstraint("owner", "medicine_id", "kind"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    owner: Mapped[str] = mapped_column(String(80), index=True)
+    medicine_id: Mapped[int] = mapped_column(
+        ForeignKey("medicines.id", ondelete="CASCADE")
+    )
+    kind: Mapped[str] = mapped_column(String(10))
+    next_due: Mapped[int | None] = mapped_column(index=True)
+    interval_days: Mapped[int]
+    fired_at: Mapped[int | None]
+    unread: Mapped[bool] = mapped_column(default=False)
+    push_after: Mapped[int | None] = mapped_column(index=True)
+    attempts: Mapped[int] = mapped_column(default=0)
+
+
+class PushDevice(Base):
+    __tablename__ = "push_devices"
+    owner: Mapped[str] = mapped_column(String(80), primary_key=True)
+    subscription: Mapped[dict] = mapped_column(JSON)
+
+
+class Prescription(Base):
+    __tablename__ = "prescription_reviews"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    owner: Mapped[str] = mapped_column(String(80), index=True)
+    created: Mapped[int] = mapped_column(index=True)
+    image: Mapped[bytes | None] = deferred(mapped_column(LargeBinary))
+    lines: Mapped[list] = mapped_column(JSON)
+    status: Mapped[str] = mapped_column(String(16), default="pending")
+    note: Mapped[str] = mapped_column(String(500), default="")

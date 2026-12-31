@@ -19,5 +19,9 @@ env/
 *.log
 
 # OS files
-.DS_Store*.db
+.DS_Store
 *.sqlite
+
+*.db
+
+/private-backups/

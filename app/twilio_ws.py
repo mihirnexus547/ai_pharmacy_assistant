@@ -5,14 +5,17 @@ Router for handling Twilio inbound voice calls.
 import asyncio
 import base64
 import json
-import urllib.parse
+from xml.sax.saxutils import quoteattr
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Request, Response
 from providers.deepgram import DeepgramClient
 from providers.elevenlabs import tts
 from services.voice import voice_service
+from services.phone_cart import PhoneBasket, PROMPTS
+from services.languages import Language
 from services.logger import logger
 
 router = APIRouter()
+
 
 def normalize_phone(phone_str: str) -> str:
     """
@@ -32,19 +35,14 @@ async def twilio_inbound(request: Request):
     """
     form_data = await request.form()
     caller_phone = form_data.get("From", "unknown")
-    logger.info(f"[Twilio Webhook] Incoming call from: {caller_phone}")
 
-    # Determine websocket protocol and host
-    forwarded_proto = request.headers.get("x-forwarded-proto", request.url.scheme)
-    ws_scheme = "wss" if forwarded_proto == "https" else "ws"
-    # request.url.netloc is the host (e.g. localhost:8000 or ngrok domain)
-    caller_phone_encoded = urllib.parse.quote(caller_phone)
-    stream_url = f"{ws_scheme}://{request.url.netloc}/ws/twilio?caller_phone={caller_phone_encoded}"
-
+    stream_url = f"wss://{request.url.netloc}/ws/twilio"
     twiml = f"""<?xml version="1.0" encoding="UTF-8"?>
 <Response>
     <Connect>
-        <Stream url="{stream_url}" />
+        <Stream url={quoteattr(stream_url)}>
+            <Parameter name="caller_phone" value={quoteattr(normalize_phone(caller_phone))} />
+        </Stream>
     </Connect>
 </Response>"""
 
@@ -52,7 +50,7 @@ async def twilio_inbound(request: Request):
 
 
 @router.websocket("/ws/twilio")
-async def websocket_twilio(websocket: WebSocket):
+async def websocket_twilio(websocket: WebSocket, language: Language = "auto"):
     """
     WebSocket endpoint for bidirectional audio streaming with Twilio.
     """
@@ -62,10 +60,13 @@ async def websocket_twilio(websocket: WebSocket):
     caller_phone = websocket.query_params.get("caller_phone", "unknown")
     phone = normalize_phone(caller_phone)
 
+    basket = PhoneBasket()
+    if language in PROMPTS:
+        basket.language = language
     stream_sid = None
     call_sid = None
     dg = DeepgramClient()
-    await dg.connect(encoding="mulaw", sample_rate=8000)
+    await dg.connect(encoding="mulaw", sample_rate=8000, language=language)
 
     # State variables for managing response tasks and interruption
     response_task = None
@@ -81,14 +82,12 @@ async def websocket_twilio(websocket: WebSocket):
             for i in range(0, len(audio_bytes), chunk_size):
                 # Yield control to allow cancellation to be processed
                 await asyncio.sleep(0.0)
-                chunk = audio_bytes[i:i + chunk_size]
+                chunk = audio_bytes[i : i + chunk_size]
                 payload = base64.b64encode(chunk).decode("utf-8")
                 media_msg = {
                     "event": "media",
                     "streamSid": stream_sid,
-                    "media": {
-                        "payload": payload
-                    }
+                    "media": {"payload": payload},
                 }
                 await websocket.send_text(json.dumps(media_msg))
         except asyncio.CancelledError:
@@ -97,45 +96,67 @@ async def websocket_twilio(websocket: WebSocket):
         finally:
             is_speaking = False
 
-    async def speak_response(text: str):
+    async def speak_response(text: str, marker=None):
         try:
             # Generate the voice using ElevenLabs TTS in ulaw_8000 format
-            logger.info(f"[Twilio WS] Generating speech for text: {text}")
-            audio = tts.text_to_speech(text, output_format="ulaw_8000")
+            audio = await asyncio.to_thread(
+                tts.text_to_speech,
+                language=language,
+                text=text,
+                output_format="ulaw_8000",
+            )
             logger.info(f"[Twilio WS] Generated {len(audio)} bytes of ulaw audio.")
             await send_audio(audio)
+            if marker and marker == basket.marker:
+                await websocket.send_json(
+                    {"event": "mark", "streamSid": stream_sid, "mark": {"name": marker}}
+                )
         except asyncio.CancelledError:
             logger.info("[Twilio WS] Speech generation task cancelled.")
             raise
         except Exception as e:
             logger.error(f"[Twilio WS] Error generating/sending speech: {e}")
 
-    async def process_user_input(session_id: str, user_text: str, start_time: float = None):
+    async def process_user_input(
+        session_id: str, user_text: str, start_time: float = None
+    ):
         import time
+
         if start_time is None:
             start_time = time.perf_counter()
-            
+
         try:
-            logger.info(f"[Twilio WS] Processing transcript: {user_text}")
-            
+
             # 1. Measure LLM Latency
             llm_start = time.perf_counter()
             response = await voice_service.process_transcript(
                 session_id=session_id,
                 transcript=user_text,
+                language=language,
             )
             llm_end = time.perf_counter()
-            logger.info(f"[Latency] LLM Inference + Tools took: {(llm_end - llm_start) * 1000:.2f} ms")
-            
+            logger.info(
+                f"[Latency] LLM Inference + Tools took: {(llm_end - llm_start) * 1000:.2f} ms"
+            )
+
             if response:
                 # 2. Measure TTS Latency
                 tts_start = time.perf_counter()
-                audio = tts.text_to_speech(response, output_format="ulaw_8000")
+                audio = await asyncio.to_thread(
+                    tts.text_to_speech,
+                    language=language,
+                    text=response,
+                    output_format="ulaw_8000",
+                )
                 tts_end = time.perf_counter()
-                logger.info(f"[Latency] TTS Synthesis took: {(tts_end - tts_start) * 1000:.2f} ms")
-                
-                logger.info(f"[Latency] Total System E2E Latency: {(tts_end - start_time) * 1000:.2f} ms")
-                
+                logger.info(
+                    f"[Latency] TTS Synthesis took: {(tts_end - tts_start) * 1000:.2f} ms"
+                )
+
+                logger.info(
+                    f"[Latency] Total System E2E Latency: {(tts_end - start_time) * 1000:.2f} ms"
+                )
+
                 await send_audio(audio)
         except asyncio.CancelledError:
             logger.info("[Twilio WS] Process user input cancelled.")
@@ -161,25 +182,31 @@ async def websocket_twilio(websocket: WebSocket):
                 speech_final = message.get("speech_final", False)
 
                 if transcript:
+                    basket.reset()
+                    spoken = alternatives[0].get("languages") or []
+                    detected = spoken[0].split("-")[0] if spoken else language
+                    if detected in PROMPTS:
+                        basket.language = detected
+                    elif any("અ" <= ch <= "૿" for ch in transcript):
+                        basket.language = "gu"
+                    elif any("ऀ" <= ch <= "ॿ" for ch in transcript):
+                        basket.language = "hi"
                     # User is actively speaking. If we are speaking or planning to speak, interrupt!
                     if is_speaking or (response_task and not response_task.done()):
-                        logger.info("[Twilio WS] User interruption detected! Clearing audio buffer.")
+                        logger.info(
+                            "[Twilio WS] User interruption detected! Clearing audio buffer."
+                        )
                         # Cancel the current task
                         if response_task:
                             response_task.cancel()
                         # Send clear message to Twilio
                         if stream_sid:
-                            clear_msg = {
-                                "event": "clear",
-                                "streamSid": stream_sid
-                            }
+                            clear_msg = {"event": "clear", "streamSid": stream_sid}
                             await websocket.send_text(json.dumps(clear_msg))
 
                 # Append finalized fragments
                 if transcript and is_final:
                     accumulated_transcript.append(transcript)
-
-                logger.info(f"[Twilio WS] STT segment: '{transcript}' | is_final: {is_final} | speech_final: {speech_final}")
 
                 if speech_final:
                     full_transcript = " ".join(accumulated_transcript).strip()
@@ -194,8 +221,9 @@ async def websocket_twilio(websocket: WebSocket):
 
                     # Start processing user input as a new task
                     import time
+
                     stt_end_time = time.perf_counter()
-                    session_id = call_sid if call_sid else "twilio_call"
+                    session_id = basket.owner
                     response_task = asyncio.create_task(
                         process_user_input(session_id, full_transcript, stt_end_time)
                     )
@@ -217,17 +245,38 @@ async def websocket_twilio(websocket: WebSocket):
             event = data.get("event")
 
             if event == "start":
+                params = data.get("start", {}).get("customParameters", {})
+                phone = normalize_phone(params.get("caller_phone", caller_phone))
                 stream_sid = data.get("streamSid")
                 call_sid = data.get("start", {}).get("callSid")
-                logger.info(f"[Twilio WS] Stream started. StreamSid: {stream_sid}, CallSid: {call_sid}")
+                logger.info(
+                    f"[Twilio WS] Stream started. StreamSid: {stream_sid}, CallSid: {call_sid}"
+                )
 
                 # Trigger the initial greeting message proactively
-                session_id = call_sid if call_sid else "twilio_call"
-                init_msg = f"The caller has initiated the phone call. Their phone number is {phone}. Please welcome the caller. (Do not output markdown format)"
+                session_id = basket.owner
+                init_msg = f"The caller has initiated the phone call. Their phone number is {phone}. Welcome the caller briefly in English and Hindi. (Do not output markdown format)"
                 response_task = asyncio.create_task(
                     process_user_input(session_id, init_msg)
                 )
 
+            elif event == "mark":
+                basket.played(data.get("mark", {}).get("name"))
+            elif event == "dtmf" and stream_sid:
+                digit = data.get("dtmf", {}).get("digit")
+                if digit not in {"0", "1", "2"}:
+                    continue
+                if response_task and not response_task.done():
+                    response_task.cancel()
+                await websocket.send_json({"event": "clear", "streamSid": stream_sid})
+                if digit == "2":
+                    text = await asyncio.to_thread(basket.review, phone)
+                elif digit == "1":
+                    text = await asyncio.to_thread(basket.confirm)
+                else:
+                    basket.reset()
+                    text = PROMPTS[basket.language][3]
+                response_task = asyncio.create_task(speak_response(text, basket.marker))
             elif event == "media":
                 # Received audio from caller
                 payload = data.get("media", {}).get("payload")
@@ -248,4 +297,5 @@ async def websocket_twilio(websocket: WebSocket):
         if response_task and not response_task.done():
             response_task.cancel()
         await dg.close()
+        await asyncio.to_thread(basket.close)
         logger.info("[Twilio WS] Cleaned up connections and tasks.")

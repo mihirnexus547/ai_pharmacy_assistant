@@ -5,6 +5,7 @@ Order related LangChain tools.
 from pydantic import BaseModel, Field
 # pyrefly: ignore [missing-import]
 from langchain_core.tools import tool
+from langchain_core.runnables import RunnableConfig
 
 from database.database import SessionLocal
 from database import crud
@@ -20,7 +21,7 @@ from typing import Optional
 class ReserveMedicineInput(BaseModel):
     phone: str = Field(description="Customer phone number")
     medicine_name: str = Field(description="Medicine name")
-    quantity: int = Field(description="Quantity to reserve")
+    quantity: int = Field(gt=0, description="Quantity to reserve")
     manufacturer: Optional[str] = Field(
         default=None,
         description="Optional manufacturer name. Specify if the patient has chosen a manufacturer."
@@ -41,6 +42,7 @@ class CustomerOrdersInput(BaseModel):
 
 @tool(args_schema=ReserveMedicineInput)
 def reserve_medicine(
+    config: RunnableConfig,
     phone: str,
     medicine_name: str,
     quantity: int,
@@ -50,6 +52,9 @@ def reserve_medicine(
     Reserve medicine for a customer.
     If multiple manufacturers are available and manufacturer parameter is not provided, the tool will return a list of available manufacturers for the patient to choose from.
     """
+    thread = config.get("configurable", {}).get("thread_id", "")
+    if thread.startswith(("call-", "web-")):
+        return "Use shopping_cart with the exact catalog ID and ask the customer to confirm checkout."
     try:
         phone = validate_and_normalize_phone(phone)
     except ValueError as e:
@@ -106,7 +111,12 @@ def reserve_medicine(
         if medicine.stock < quantity:
             return f"Only {medicine.stock} units are available for {medicine.name} by {medicine.manufacturer}."
 
-        medicine.stock -= quantity
+        from services.shopping import take_stock
+        from fastapi import HTTPException
+        try:
+            take_stock(db, medicine.id, quantity)
+        except HTTPException:
+            return "Stock changed. Please check availability again."
 
         order = crud.create_order(
             db=db,
@@ -152,7 +162,7 @@ def cancel_reservation(order_id: int) -> str:
         )
 
         if not order:
-            return "Order not found."
+            return "Order not found or no longer reserved."
 
         return "Reservation cancelled successfully."
 

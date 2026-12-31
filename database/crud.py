@@ -76,12 +76,15 @@ def get_customer_orders(db, customer_id: int):
 
 def cancel_order(db, order_id: int):
 
-    order = get_order(db, order_id)
-
-    if not order:
+    from sqlalchemy import update
+    changed = db.execute(update(Order).where(
+        Order.id == order_id, Order.status == OrderStatus.RESERVED
+    ).values(status=OrderStatus.CANCELLED))
+    if changed.rowcount != 1:
         return None
-
-    order.status = "Cancelled"
+    order = get_order(db, order_id)
+    db.execute(update(Medicine).where(Medicine.id == order.medicine_id)
+               .values(stock=Medicine.stock + order.quantity))
 
     db.commit()
     db.refresh(order)

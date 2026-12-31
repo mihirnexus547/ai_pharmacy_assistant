@@ -9,7 +9,6 @@ from services.logger import logger
 from app.config import settings
 from utils.latency import LLMLatencyCallback
 
-
 _MISSING_KEY_MSG = (
     "Hello! I am currently unable to answer your query because no LLM API key is configured. "
     "Please configure a valid `GEMINI_API_KEY` or `GROQ_API_KEY` in the environment variables to activate me."
@@ -65,13 +64,13 @@ class ConversationService:
         self,
         session_id: str,
         message: str,
+        language: str = "auto",
     ) -> str:
-        logger.info(
-            f"[{session_id}] USER: {message}"
-        )
 
         if not _has_configured_llm_key():
-            logger.warning(f"[{session_id}] ASSISTANT (API Key missing/dummy): {_MISSING_KEY_MSG}")
+            logger.warning(
+                f"[{session_id}] ASSISTANT (API Key missing/dummy): {_MISSING_KEY_MSG}"
+            )
             return _MISSING_KEY_MSG
 
         cb = LLMLatencyCallback(session_id)
@@ -90,6 +89,7 @@ class ConversationService:
                 config={
                     "configurable": {
                         "thread_id": session_id,
+                        "language": language,
                     },
                     "callbacks": [cb],
                 },
@@ -97,17 +97,16 @@ class ConversationService:
 
             assistant_response = _extract_text_content(response["messages"][-1].content)
 
-            logger.info(
-                f"[{session_id}] ASSISTANT: {assistant_response}"
-            )
-
             return assistant_response
 
         except Exception as e:
             if _is_invalid_api_key_error(e):
-                logger.error(f"[{session_id}] ASSISTANT (Invalid API Key): {_INVALID_KEY_MSG}")
+                logger.error(
+                    f"[{session_id}] ASSISTANT (Invalid API Key): {_INVALID_KEY_MSG}"
+                )
                 return _INVALID_KEY_MSG
             import traceback
+
             traceback.print_exc()
             raise
         finally:
@@ -122,15 +121,16 @@ class ConversationService:
         self,
         session_id: str,
         message: str,
+        language: str = "auto",
     ):
         """
         Stream assistant response text.
         """
 
-        logger.info(f"[{session_id}] USER: {message}")
-
         if not _has_configured_llm_key():
-            logger.warning(f"[{session_id}] ASSISTANT (API Key missing/dummy): {_MISSING_KEY_MSG}")
+            logger.warning(
+                f"[{session_id}] ASSISTANT (API Key missing/dummy): {_MISSING_KEY_MSG}"
+            )
             yield _MISSING_KEY_MSG
             return
 
@@ -150,6 +150,7 @@ class ConversationService:
                 config={
                     "configurable": {
                         "thread_id": session_id,
+                        "language": language,
                     },
                     "callbacks": [cb],
                 },
@@ -167,7 +168,9 @@ class ConversationService:
 
         except Exception as e:
             if _is_invalid_api_key_error(e):
-                logger.error(f"[{session_id}] ASSISTANT (Invalid API Key): {_INVALID_KEY_MSG}")
+                logger.error(
+                    f"[{session_id}] ASSISTANT (Invalid API Key): {_INVALID_KEY_MSG}"
+                )
                 yield _INVALID_KEY_MSG
                 return
             logger.exception("Streaming failed.")

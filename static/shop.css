@@ -1,0 +1,65 @@
+.shop-nav,.shop-nav label,.shop-row,.shop-line,#shopDialog header,.shop-actions {
+    display:flex;align-items:center;gap:10px
+}
+.shop-nav {padding:12px 32px;flex-wrap:wrap;background:#ffffffbd;border-top:1px solid #e0eafb}
+.shop-nav .language {margin-right:auto;font-size:13px;color:#52627b;font-weight:500}
+.shop-nav select,.shop-nav button,#shopDialog button,#shopDialog input,#shopDialog select {
+    border:1px solid #ccdaee;border-radius:11px;background:white;font:inherit;
+    padding:9px 13px;color:#1d4ed8;line-height:1.4;cursor:pointer;min-width:0
+}
+.shop-nav button,.shop-nav select,#shopDialog button {font-size:13px;font-weight:600}
+.shop-nav button:hover,#shopDialog button:hover {background:#e0ecff}
+.shop-nav b:not(:empty) {background:#e1edff;border-radius:15px;padding:1px 6px}
+.shop-nav [data-panel=cart],#shopDialog .primary {background:#2459ce;color:white;border-color:#2459ce}
+.shop-nav [data-panel=cart]:hover,#shopDialog .primary:hover {background:#1749b4}
+#shopDialog button:disabled {opacity:.55;cursor:default}
+#alertBanner {font-size:13px;color:#15397b;background:#dceafe;padding:8px;text-align:center;cursor:pointer}
+#shopDialog {position:fixed;inset:0;border:0;border-radius:22px;margin:auto;width:min(600px,95vw);
+    max-height:88dvh;box-shadow:0 24px 75px #13254440;color:#162644;background:#fff;font-size:14px;padding:0}
+#shopDialog::backdrop {background:#0b203e77;backdrop-filter:blur(4px)}
+#shopDialog header {padding:16px 22px;justify-content:space-between;position:sticky;top:0;background:white;border-bottom:1px solid #e0eafb;z-index:1}
+#shopDialog h2 {font-size:20px;font-weight:650;margin:0}
+#shopDialog #closeShop {font-size:24px;padding:0 10px;color:#405775}
+#shopDialog #feedback:not(:empty) {background:#fff6da;color:#725009;padding:12px 22px;position:sticky;top:66px;z-index:1}
+#shopBody {padding:18px 22px 24px;overflow-wrap:anywhere}
+#shopBody p,#shopDialog small {font-size:13px;color:#586881;line-height:1.6;display:block;margin:5px 0 10px}
+#shopDialog .shop-row {padding:16px 0;border-bottom:1px solid #e2e8f0;justify-content:space-between;flex-wrap:wrap}
+#shopDialog .shop-row>div:first-child {flex:1;min-width:min(205px,100%)}
+#shopDialog .shop-line {justify-content:space-between;flex-wrap:wrap;margin:12px 0}
+#shopDialog .shop-actions {flex-wrap:wrap;gap:6px}
+#shopDialog .shop-actions button {padding:8px 10px}
+#shopDialog .shop-actions input {width:72px;margin:0}
+#shopDialog label {display:block;margin:12px 0;font-weight:500}
+#shopDialog input,#shopDialog select {color:#1a2c49;width:100%;margin:5px 0;cursor:auto;font-size:16px}
+#shopDialog input[type=checkbox] {width:18px;height:18px;vertical-align:middle;margin-right:6px;accent-color:#1d4ed8}
+#shopDialog .wide {width:100%;padding:12px}
+#shopDialog .notice {background:#f0f6ff;color:#1846a8;border-radius:12px;padding:14px;margin:10px 0}
+#shopDialog .danger {color:#b3253a}
+#shopDialog .money {font-weight:650;font-size:17px}
+#shopDialog #results {min-height:180px}
+.message p {white-space:pre-wrap;overflow-wrap:anywhere}
+.chat-container {min-height:0}
+@media(max-width:800px) {
+    .shop-nav {padding:9px 12px;gap:6px;justify-content:center}
+    .shop-nav button,.shop-nav select {font-size:12px;padding:8px 9px}
+    .shop-nav .language span,.shop-nav i {display:none}
+    .shop-nav .language {margin-right:0}
+    #shopBody {padding:12px 16px 16px}
+}
+@media(max-width:510px) {
+    .shop-nav {display:grid;grid-template-columns:1fr 1fr 1fr}
+    .shop-nav .language {grid-column:span 2}
+    .shop-nav .language span {display:inline}
+    .shop-nav select {flex:1}
+    .shop-nav button {padding:8px 3px}
+    .shop-nav [data-panel=rx] {grid-row:2;grid-column:1}
+}
+@media(max-height:650px){.suggestions-container,.voice-panel{display:none}.topbar{min-height:0;padding:6px}.topbar .brand{display:none}}
+.text-input-panel .chat-input {min-width:0}
+.text-input-panel .send-btn {flex-shrink:0}
+#sessionNameText {max-width:120px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+@media(max-width:390px) {
+    .text-input-panel {gap:6px;padding-inline:8px}
+    .text-input-panel .chat-input {padding-inline:9px}
+    .shop-nav button {font-size:11px}
+}

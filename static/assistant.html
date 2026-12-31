@@ -40,6 +40,7 @@
         href="/static/styles.css"
     >
 
+    <link rel="stylesheet" href="/static/shop.css">
 </head>
 
 <body>
@@ -98,6 +99,29 @@
 
     </header>
 
+
+    <nav class="shop-nav" aria-label="Pharmacy services">
+        <label class="language"><span>Language</span>
+            <select id="language" aria-label="Voice and text language">
+                <option value="auto">Auto-detect</option>
+                <option value="en">English</option>
+                <option value="hi">हिन्दी</option>
+                <option value="gu">ગુજરાતી</option>
+                <option value="mr">मराठी</option>
+                <option value="hinglish">Hinglish</option>
+            </select>
+        </label>
+        <button data-panel="catalog"><i class="bi bi-capsule"></i> Medicines</button>
+        <button data-panel="rx"><i class="bi bi-camera"></i> Prescription</button>
+        <button data-panel="alerts"><i class="bi bi-bell"></i> Alerts <b id="unread"></b></button>
+        <button data-panel="cart"><i class="bi bi-cart3"></i> Cart <b id="cartCount">0</b></button>
+    </nav>
+    <div role="status" id="alertBanner" hidden></div>
+    <dialog id="shopDialog" aria-labelledby="panelTitle">
+        <header><h2 id="panelTitle"></h2><button id="closeShop" aria-label="Close">×</button></header>
+        <div id="feedback" role="status"></div>
+        <div id="shopBody"></div>
+    </dialog>
     <!-- ================= CHAT ================= -->
 
     <main
@@ -138,7 +162,7 @@
 
         <div class="suggestion-chip" data-msg="Check stock of Paracetamol">💊 Check Paracetamol Stock</div>
 
-        <div class="suggestion-chip" data-msg="Reserve 5 units of Ibuprofen for phone 1234567890">📦 Reserve Ibuprofen</div>
+        <div class="suggestion-chip" data-msg="Add 5 units of Ibuprofen to my cart">📦 Add Ibuprofen to cart</div>
 
         <div class="suggestion-chip" data-msg="What are the pharmacy opening hours?">🕒 Opening Hours</div>
 
@@ -160,9 +184,9 @@
             <i class="bi bi-mic-fill"></i>
         </button>
 
-        <button id="sendBtn" class="send-btn">
+        <button id="sendBtn" aria-label="Send message" class="send-btn">
 
-            <i class="bi bi-send-fill"></i>
+            <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="currentColor"><path d="M2 3l20 9L2 21l2-8 11-1-11-1z"/></svg>
 
         </button>
 
@@ -259,15 +283,16 @@
             <i class="bi bi-person-badge"></i>
         </div>
         <h4>Enter Session ID</h4>
-        <p class="text-muted">Enter your name or session identifier to load your chat history and memory.</p>
-        <input type="text" id="sessionInput" class="form-control chat-input text-center mb-3" placeholder="e.g., Mihir, User123" required>
+        <p class="text-muted">Use the same session name on this browser to return to your cart, alerts and prescription reviews. Use a private device.</p>
+        <input type="text" maxlength="60" id="sessionInput" class="form-control chat-input text-center mb-3" placeholder="e.g., Mihir, User123" required>
         <button id="sessionSubmitBtn" class="btn btn-primary control-btn w-100">
             Start Session
         </button>
     </div>
 </div>
 
-<script src="/static/script.js?v=4"></script>
+<script src="/static/script.js?v=5"></script>
+<script src="/static/shop.js"></script>
 
 
 

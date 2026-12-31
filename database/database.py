@@ -8,7 +8,7 @@ and declarative base for the application.
 from collections.abc import Generator
 
 # pyrefly: ignore [missing-import]
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 # pyrefly: ignore [missing-import]
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
@@ -46,6 +46,12 @@ engine = create_engine(
 # ==========================
 # Session Factory
 # ==========================
+
+if db_url.startswith("sqlite"):
+    @event.listens_for(engine, "connect")
+    def enable_foreign_keys(connection, _):
+        connection.execute("PRAGMA foreign_keys=ON")
+
 
 SessionLocal = sessionmaker(
     bind=engine,

@@ -64,7 +64,7 @@ def search_medicine(medicine_name: str) -> str:
         result = []
         for m in medicines:
             result.append(
-                f"Brand Name: {m.name}, Generic Name: {m.generic_name}, Strength: {m.strength}, Manufacturer: {m.manufacturer}, Price: ₹{m.price}, Stock: {m.stock}"
+                f"Catalog ID: {m.id}, Brand Name: {m.name}, Generic Name: {m.generic_name}, Strength: {m.strength}, Manufacturer: {m.manufacturer}, Price: ₹{m.price}, Stock: {m.stock}"
             )
         
         return "\n".join(result)

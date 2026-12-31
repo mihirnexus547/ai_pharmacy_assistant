@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     # ==========================
     APP_NAME: str = "AI Pharmacy Assistant"
     APP_VERSION: str = "1.0.0"
-    DEBUG: bool = True
+    DEBUG: bool = False
 
     # ==========================
     # Database
@@ -33,6 +33,11 @@ class Settings(BaseSettings):
     # LLM
     # ==========================
     GEMINI_API_KEY: str = ""
+    PRESCRIPTION_MODEL: str = "gemini-3.5-flash-lite"
+    PRESCRIPTION_UPLOADS: bool = False
+    VAPID_PRIVATE_KEY: str = ""
+    VAPID_PUBLIC_KEY: str = ""
+    VAPID_SUBJECT: str = ""
     GROQ_API_KEY: str = ""
 
     GEMINI_MODEL: str = "gemini-3.8-flash"

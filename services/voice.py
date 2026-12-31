@@ -2,8 +2,8 @@
 Voice service.
 """
 
+import asyncio
 from services.conversation import conversation_service
-from services.logger import logger
 
 from providers.elevenlabs import tts
 
@@ -14,6 +14,7 @@ class VoiceService:
         self,
         session_id: str,
         transcript: str,
+        language: str = "auto",
     ) -> str:
 
         transcript = transcript.strip()
@@ -21,11 +22,9 @@ class VoiceService:
         if not transcript:
             return ""
 
-        logger.info(
-            f"[VOICE] USER: {transcript}"
-        )
-
-        response = conversation_service.chat(
+        response = await asyncio.to_thread(
+            conversation_service.chat,
+            language=language,
             session_id=session_id,
             message=transcript,
         )
@@ -33,18 +32,15 @@ class VoiceService:
         if isinstance(response, list):
             response = response[0]["text"]
 
-        logger.info(
-            f"[VOICE] ASSISTANT: {response}"
-        )
-
         return response
 
     def generate_speech(
         self,
         text: str,
+        language: str = "auto",
     ) -> bytes:
 
-        return tts.text_to_speech(text)
+        return tts.text_to_speech(text, language=language)
 
 
 voice_service = VoiceService()

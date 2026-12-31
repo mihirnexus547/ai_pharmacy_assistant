@@ -4,6 +4,13 @@ FastAPI application.
 
 from contextlib import asynccontextmanager
 import time
+import asyncio
+from contextlib import suppress
+from services.notifications import run_notifications
+from services.checkpoints import store
+from services.languages import thread_key
+from app.shop import router as shopping_router, review_routes
+from database.models import BasketLine
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -21,8 +28,22 @@ from database.database import create_tables
 async def lifespan(app: FastAPI):
     # Automatically create tables on startup
     create_tables()
+    await asyncio.to_thread(store.setup)
 
-    # Automatically seed the database if it is empty (zero-configuration setup)
+    if not os.getenv("RENDER"):
+        seed_local_demo()
+
+    worker = asyncio.create_task(run_notifications())
+    try:
+        yield
+    finally:
+        worker.cancel()
+        with suppress(asyncio.CancelledError):
+            await worker
+        await asyncio.to_thread(store.close)
+
+
+def seed_local_demo():
     from database.database import SessionLocal
     from database.seed import seed_medicines, seed_customers, seed_orders
     db = SessionLocal()
@@ -37,11 +58,9 @@ async def lifespan(app: FastAPI):
     finally:
         db.close()
 
-    yield
-
 app = FastAPI(
     title="AI Pharmacy Voice Assistant",
-    version="1.0.0",
+    version="1.1.0",
     description="AI-powered Pharmacy Assistant using LangGraph and Groq",
     lifespan=lifespan,
 )
@@ -49,6 +68,12 @@ app = FastAPI(
 
 @app.middleware("http")
 async def log_request_latency(request: Request, call_next):
+    if request.method == "POST" and request.url.path.rstrip("/") == "/api/shop/prescriptions":
+        from services.prescriptions import MAX_BYTES
+        length = request.headers.get("content-length", "")
+        if not length.isdecimal() or len(length) > 10 or int(length) > MAX_BYTES + 65536:
+            from fastapi.responses import JSONResponse
+            return JSONResponse({"detail": "Upload one photo up to 5 MB."}, status_code=413)
     start = time.perf_counter()
     response = await call_next(request)
     ms = (time.perf_counter() - start) * 1000
@@ -57,6 +82,7 @@ async def log_request_latency(request: Request, call_next):
     return response
 
 # Existing websocket (keep it)
+app.include_router(shopping_router)
 app.include_router(websocket_router)
 
 # New audio websocket
@@ -82,21 +108,34 @@ async def home():
 
 
 @app.get("/assistant")
-async def assistant():
+async def assistant(request: Request):
     """
     Open the Voice Assistant web page.
     """
-    return FileResponse("static/assistant.html")
+    response = FileResponse("static/assistant.html", headers={"Cache-Control": "no-store"})
+    if not request.cookies.get("pharm_device"):
+        response.set_cookie("pharm_device", secrets.token_urlsafe(32), httponly=True,
+                            secure=request.url.scheme == "https" or bool(os.getenv("RENDER")),
+                            samesite="strict", max_age=365 * 86400)
+    return response
+
+
+@app.get("/pharmacy-worker.js")
+def service_worker():
+    return FileResponse("static/pharmacy-worker.js", media_type="application/javascript")
 
 
 @app.get("/health")
-async def health():
-    """
-    Health check endpoint.
-    """
-    return {
-        "message": "AI Pharmacy Assistant Running"
-    }
+def health():
+    from database.database import engine
+    from sqlalchemy.exc import SQLAlchemyError
+
+    try:
+        with engine.connect() as conn:
+            conn.exec_driver_sql("SELECT 1")
+    except SQLAlchemyError:
+        raise HTTPException(503, "Database unavailable.") from None
+    return {"message": "AI Pharmacy Assistant Running"}
 
 
 @app.post(
@@ -105,12 +144,14 @@ async def health():
 )
 async def chat(
     request: ChatRequest,
+    http: Request,
 ) -> ChatResponse:
 
     try:
 
-        response = conversation_service.chat(
-            session_id=request.session_id,
+        response = await asyncio.to_thread(conversation_service.chat,
+            session_id=thread_key(http.cookies.get("pharm_device"), request.session_id),
+            language=request.language,
             message=request.message,
         )
 
@@ -136,7 +177,7 @@ async def chat(
 import os
 import secrets
 import hashlib
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from fastapi import Depends, status, Cookie, Response
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
@@ -151,7 +192,19 @@ class LoginRequest(BaseModel):
 def get_admin_token() -> str:
     username = os.getenv("ADMIN_USERNAME", "admin")
     password = os.getenv("ADMIN_PASSWORD", "admin")
+    if os.getenv("RENDER") and password in ("admin", ""):
+        raise HTTPException(503, "Admin access requires a configured password.")
     return hashlib.sha256(f"{username}:{password}".encode()).hexdigest()
+
+def require_review_admin(admin_token: str = Cookie(None)):
+    if os.getenv("ADMIN_PASSWORD", "") in ("", "admin") or not secrets.compare_digest(
+        admin_token or "", get_admin_token()
+    ):
+        raise HTTPException(401, "Pharmacist sign-in required.")
+
+
+app.include_router(review_routes(require_review_admin))
+
 
 def parse_message_content(content):
     if isinstance(content, str):
@@ -181,7 +234,7 @@ async def api_admin_login(login_data: LoginRequest, response: Response):
     is_correct_username = secrets.compare_digest(login_data.username, correct_username)
     is_correct_password = secrets.compare_digest(login_data.password, correct_password)
     
-    if not (is_correct_username and is_correct_password):
+    if (os.getenv("RENDER") and correct_password in ("admin", "")) or not (is_correct_username and is_correct_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect username or password",
@@ -195,7 +248,7 @@ async def api_admin_login(login_data: LoginRequest, response: Response):
         httponly=True,
         max_age=1800,  # 30 minutes
         samesite="lax",
-        secure=False   # Set to True in production with HTTPS
+        secure=bool(os.getenv("RENDER"))
     )
     return {"status": "success", "message": "Logged in successfully"}
 
@@ -215,7 +268,7 @@ async def admin_portal(admin_token: str = Cookie(None)):
     return FileResponse("static/admin.html")
 
 @app.get("/api/admin/data")
-async def get_admin_data(
+def get_admin_data(
     response: Response,
     db: Session = Depends(get_db),
     admin_token: str = Cookie(None)
@@ -262,9 +315,11 @@ async def get_admin_data(
 
     # 3. Orders (Reservations)
     orders = db.query(Order).all()
+    batches = {line.order_id: line.reference for line in db.query(BasketLine)}
     orders_list = [
         {
             "id": o.id,
+            "basket": batches.get(o.id),
             "customer_name": o.customer.name if o.customer else "Unknown",
             "customer_phone": o.customer.phone if o.customer else "Unknown",
             "medicine_name": o.medicine.name if o.medicine else "Unknown",
@@ -275,26 +330,16 @@ async def get_admin_data(
         for o in orders
     ]
 
-    # 4. Persistent conversation histories from SQLite checkpointer
+    # Only load the latest state for the 100 most recently active threads.
     chat_histories = {}
     try:
-        import sqlite3
-        conn = sqlite3.connect("data/checkpoints.db")
-        cursor = conn.cursor()
-        # Verify checkpoints table exists first
-        cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='checkpoints'")
-        if cursor.fetchone():
-            cursor.execute("SELECT DISTINCT thread_id FROM checkpoints")
-            thread_ids = [row[0] for row in cursor.fetchall()]
-        else:
-            thread_ids = []
-        conn.close()
-
-        for thread_id in thread_ids:
+        for thread_id in store.threads():
             state = agent.get_state({"configurable": {"thread_id": thread_id}})
             messages = state.values.get("messages", [])
             parsed_msgs = []
             for msg in messages:
+                if msg.type not in ("human", "ai"):
+                    continue
                 role = "user" if msg.type == "human" else "assistant"
                 content = parse_message_content(msg.content)
                 if content:
@@ -304,8 +349,8 @@ async def get_admin_data(
                     })
             if parsed_msgs:
                 chat_histories[thread_id] = parsed_msgs
-    except Exception as e:
-        print("Failed to load conversation history:", e)
+    except Exception:
+        logger.warning("Conversation history unavailable")
 
 
     return {
@@ -571,7 +616,7 @@ class OrderCreateRequest(BaseModel):
 
 class OrderUpdateRequest(BaseModel):
     status: OrderStatus
-    quantity: int
+    quantity: int = Field(gt=0)
 
 @app.post("/api/admin/orders")
 async def api_admin_add_order(
@@ -613,8 +658,8 @@ async def api_admin_add_order(
             detail=f"Insufficient stock. Available: {medicine.stock}"
         )
         
-    # Deduct stock
-    medicine.stock -= request.quantity
+    from services.shopping import take_stock
+    take_stock(db, medicine.id, request.quantity)
     
     new_order = Order(
         customer_id=request.customer_id,
@@ -651,7 +696,7 @@ async def api_admin_delete_order(
             detail="Not authenticated as admin",
         )
         
-    order = db.query(Order).filter(Order.id == order_id).first()
+    order = db.query(Order).filter(Order.id == order_id).with_for_update().first()
     if not order:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -659,8 +704,8 @@ async def api_admin_delete_order(
         )
         
     # Restore stock when deleted
-    medicine = db.query(Medicine).filter(Medicine.id == order.medicine_id).first()
-    if medicine and order.status != OrderStatus.CANCELLED:
+    medicine = db.query(Medicine).filter(Medicine.id == order.medicine_id).with_for_update().first()
+    if medicine and order.status == OrderStatus.RESERVED:
         medicine.stock += order.quantity
         
     db.delete(order)
@@ -684,14 +729,14 @@ async def api_admin_update_order(
             detail="Not authenticated as admin",
         )
         
-    order = db.query(Order).filter(Order.id == order_id).first()
+    order = db.query(Order).filter(Order.id == order_id).with_for_update().first()
     if not order:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Reservation not found"
         )
         
-    medicine = db.query(Medicine).filter(Medicine.id == order.medicine_id).first()
+    medicine = db.query(Medicine).filter(Medicine.id == order.medicine_id).with_for_update().first()
     
     if order.status != OrderStatus.CANCELLED and request.status == OrderStatus.CANCELLED:
         if medicine:
@@ -734,24 +779,7 @@ async def api_admin_delete_chat(
         )
         
     try:
-        import sqlite3
-        conn = sqlite3.connect("data/checkpoints.db")
-        cursor = conn.cursor()
-        
-        # Verify checkpoints table exists first
-        cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='checkpoints'")
-        if cursor.fetchone():
-            cursor.execute("DELETE FROM checkpoints WHERE thread_id = ?", (thread_id,))
-            cursor.execute("DELETE FROM writes WHERE thread_id = ?", (thread_id,))
-            conn.commit()
-            success = cursor.rowcount > 0
-        else:
-            success = False
-            
-        conn.close()
-        
-        # Let's assume deletion is successful even if it deletes 0 rows, 
-        # as it means the database state matches the request.
+        await asyncio.to_thread(store.saver.delete_thread, thread_id)
         return {
             "status": "success",
             "message": f"Conversation history for thread '{thread_id}' deleted successfully"
@@ -759,5 +787,5 @@ async def api_admin_delete_chat(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to delete chat history: {str(e)}"
+            detail="Failed to delete chat history."
         )

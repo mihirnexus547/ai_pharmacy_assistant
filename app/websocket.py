@@ -3,6 +3,9 @@ WebSocket endpoint for the AI Pharmacy Assistant.
 """
 
 import time
+import asyncio
+from schemas.chat import ChatRequest
+from services.languages import thread_key
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
@@ -34,26 +37,25 @@ async def websocket_endpoint(websocket: WebSocket):
 
             data = await websocket.receive_json()
 
-            session_id = data.get("session_id", "default")
+            validated = ChatRequest.model_validate({"session_id": "default", **data})
+            session_id = thread_key(
+                websocket.cookies.get("pharm_device"), validated.session_id
+            )
             message = data.get("message", "")
 
-            logger.info(
-                f"[{session_id}] USER: {message}"
-            )
-
             ws_start = time.perf_counter()
-            response = conversation_service.chat(
+            response = await asyncio.to_thread(
+                conversation_service.chat,
+                language=validated.language,
                 session_id=session_id,
                 message=message,
             )
 
-            await websocket.send_json(
-                {
-                    "response": response
-                }
-            )
+            await websocket.send_json({"response": response})
             ws_ms = (time.perf_counter() - ws_start) * 1000
-            logger.info(f"[{session_id}] [Latency] WebSocket /ws E2E took: {ws_ms:.2f} ms")
+            logger.info(
+                f"[{session_id}] [Latency] WebSocket /ws E2E took: {ws_ms:.2f} ms"
+            )
 
     except WebSocketDisconnect:
 
@@ -63,8 +65,4 @@ async def websocket_endpoint(websocket: WebSocket):
 
         logger.exception(e)
 
-        await websocket.send_json(
-            {
-                "error": str(e)
-            }
-        )
+        await websocket.send_json({"error": str(e)})

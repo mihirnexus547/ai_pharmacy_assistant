@@ -7,6 +7,11 @@ let adminData = {
 };
 
 // DOM elements
+function safeText(value) {
+    const el = document.createElement("span");
+    el.textContent = value;
+    return el.innerHTML.replaceAll("'", "&#39;").replaceAll('"', "&quot;");
+}
 const medicinesTableBody = document.getElementById("medicinesTableBody");
 const customersTableBody = document.getElementById("customersTableBody");
 const ordersTableBody = document.getElementById("ordersTableBody");
@@ -35,7 +40,7 @@ async function loadAdminData() {
         const orderMedicineSelect = document.getElementById("orderMedicineSelect");
         if (orderCustomerSelect) {
             orderCustomerSelect.innerHTML = `<option value="" disabled selected>Choose a customer...</option>` + 
-                adminData.customers.map(c => `<option value="${c.id}">${c.name} (${c.phone})</option>`).join("");
+                adminData.customers.map(c => `<option value="${c.id}">${safeText(c.name)} (${safeText(c.phone)})</option>`).join("");
         }
         if (orderMedicineSelect) {
             orderMedicineSelect.innerHTML = `<option value="" disabled selected>Choose a medicine...</option>` + 
@@ -92,14 +97,14 @@ function renderCustomers(list) {
     customersTableBody.innerHTML = list.map(c => `
         <tr>
             <td><strong>${c.id}</strong></td>
-            <td><span class="fw-bold">${c.name}</span></td>
-            <td><i class="bi bi-telephone text-muted me-1"></i> ${c.phone}</td>
+            <td><span class="fw-bold">${safeText(c.name)}</span></td>
+            <td><i class="bi bi-telephone text-muted me-1"></i> ${safeText(c.phone)}</td>
             <td><span class="text-muted" style="font-size: 13px;">${formatDateTime(c.created_at)}</span></td>
             <td style="text-align: center; white-space: nowrap;">
                 <button class="btn btn-outline-primary btn-sm me-1" onclick="openEditCustomer(${c.id})" style="border-radius: 50px; font-weight: 600; padding: 4px 12px; font-size: 13px;">
                     <i class="bi bi-pencil-fill"></i> Edit
                 </button>
-                <button class="btn btn-outline-danger btn-sm" onclick="confirmDeleteCustomer(${c.id}, '${c.name.replace(/'/g, "\\'")}')" style="border-radius: 50px; font-weight: 600; padding: 4px 12px; font-size: 13px;">
+                <button class="btn btn-outline-danger btn-sm" onclick="confirmDeleteCustomer(${c.id}, this.dataset.name)" data-name="${safeText(c.name)}" style="border-radius: 50px; font-weight: 600; padding: 4px 12px; font-size: 13px;">
                     <i class="bi bi-trash-fill"></i> Delete
                 </button>
             </td>
@@ -122,9 +127,9 @@ customersSearch.oninput = () => {
 function renderOrders(list) {
     ordersTableBody.innerHTML = list.map(o => `
         <tr>
-            <td><strong>${o.id}</strong></td>
-            <td><span class="fw-bold">${o.customer_name}</span></td>
-            <td><i class="bi bi-telephone text-muted me-1"></i> ${o.customer_phone}</td>
+            <td><strong>${o.id}</strong>${o.basket ? `<small class="d-block">Basket ${o.basket}</small>` : ""}</td>
+            <td><span class="fw-bold">${safeText(o.customer_name)}</span></td>
+            <td><i class="bi bi-telephone text-muted me-1"></i> ${safeText(o.customer_phone)}</td>
             <td><span class="text-primary fw-bold">${o.medicine_name}</span></td>
             <td><span class="badge bg-secondary">${o.quantity}</span></td>
             <td><span class="badge-status ${o.status}">${o.status}</span></td>
@@ -144,6 +149,7 @@ function renderOrders(list) {
 ordersSearch.oninput = () => {
     const val = ordersSearch.value.toLowerCase();
     const filtered = adminData.orders.filter(o => 
+        o.basket?.toLowerCase().includes(val) ||
         o.customer_name.toLowerCase().includes(val) || 
         o.customer_phone.toLowerCase().includes(val) || 
         o.medicine_name.toLowerCase().includes(val) || 
@@ -163,9 +169,9 @@ function renderSessions(chats) {
     }
     
     sessionList.innerHTML = threadIds.map(tid => `
-        <div class="session-item" data-id="${tid}" onclick="selectSession('${tid}')">
+        <div class="session-item" data-id="${safeText(tid)}" onclick="selectSession(this.dataset.id)">
             <i class="bi bi-person-fill text-muted"></i>
-            <span class="text-truncate">${tid}</span>
+            <span class="text-truncate">${safeText(tid)}</span>
         </div>
     `).join("");
 }
@@ -180,9 +186,9 @@ function selectSession(threadId) {
     chatViewerHeader.innerHTML = `
         <div class="d-flex align-items-center justify-content-between w-100" style="width: 100%;">
             <div>
-                <i class="bi bi-person-fill text-primary"></i> Chat Log: <strong>${threadId}</strong>
+                <i class="bi bi-person-fill text-primary"></i> Chat Log: <strong>${safeText(threadId)}</strong>
             </div>
-            <button class="btn btn-outline-danger btn-sm" onclick="confirmDeleteChat('${threadId}')" style="border-radius: 50px; font-weight: 600; padding: 4px 12px; font-size: 13px;">
+            <button class="btn btn-outline-danger btn-sm" data-id="${safeText(threadId)}" onclick="confirmDeleteChat(this.dataset.id)" style="border-radius: 50px; font-weight: 600; padding: 4px 12px; font-size: 13px;">
                 <i class="bi bi-trash-fill"></i> Delete Session
             </button>
         </div>
@@ -208,7 +214,7 @@ function selectSession(threadId) {
             <div class="${isUser ? 'user-row' : 'assistant-row'}" style="display: flex; justify-content: ${isUser ? 'flex-end' : 'flex-start'}; margin-bottom: 10px;">
                 <div class="message ${isUser ? 'user-message' : 'assistant-message'}" style="max-width: 80%; background: ${isUser ? '#2563eb' : 'white'}; color: ${isUser ? 'white' : '#1e293b'}; padding: 12px 18px; border-radius: 16px; box-shadow: 0 4px 10px rgba(0,0,0,0.03); border: ${isUser ? 'none' : '1px solid rgba(0,0,0,0.05)'}">
                     <h6 style="margin-bottom: 4px; font-size: 11px; font-weight: 700; text-transform: uppercase; color: ${isUser ? 'rgba(255,255,255,0.7)' : '#64748b'};">${isUser ? 'User' : 'Assistant'}</h6>
-                    <p style="margin: 0; font-size: 14px; font-weight: 500; line-height: 1.5; white-space: pre-wrap;">${m.content}</p>
+                    <p style="margin: 0; font-size: 14px; font-weight: 500; line-height: 1.5; white-space: pre-wrap;">${safeText(m.content)}</p>
                 </div>
             </div>
         `;
@@ -628,3 +634,53 @@ if (editOrderForm) {
     };
 }
 
+
+async function loadReviews() {
+    const list = document.getElementById("reviewList");
+    list.textContent = "Loading…";
+    try {
+        const res = await fetch("/api/admin/prescriptions", {cache:"no-store"});
+        if (!res.ok) throw new Error("Sign in with a configured staff account to review photos.");
+        const entries = await res.json();
+        list.textContent = entries.length ? "" : "No pending photos.";
+        for (const entry of entries) {
+            const card = document.createElement("article");
+            card.className = "card p-3 mb-3";
+            card.innerHTML = `<h6>Submission #${entry.id} · ${new Date(entry.created*1000).toLocaleString()}</h6>
+                <details><summary>View photo</summary></details>
+                <div class="my-3"></div>
+                <label>Note to customer<input type="text" maxlength="500" class="form-control my-2"></label>
+                <footer><button class="btn btn-primary" disabled value="verified">Verify transcription</button>
+                <button class="btn btn-outline-danger" value="rejected">Reject</button></footer>`;
+            const details = card.querySelector("details");
+            details.ontoggle = () => {
+                if (!details.open || details.querySelector("img")) return;
+                const photo = new Image();
+                photo.alt = "Prescription photo";
+                photo.className = "img-fluid";
+                photo.onload = () => {card.querySelector("[value=verified]").disabled = false;};
+                photo.src = "/api/admin/prescriptions/"+entry.id+"/photo";
+                details.append(photo);
+            };
+            entry.lines.forEach(line=>{
+                const p = document.createElement("p");
+                p.textContent = [line.medicine, line.strength, line.quantity, line.unclear?"Unclear":""].filter(Boolean).join(" · ");
+                card.querySelector("div").append(p);
+            });
+            card.querySelectorAll("button").forEach(btn=>btn.onclick=async()=>{
+                if (!confirm("Submit this decision and remove the photo?")) return;
+                try {
+                    const result = await fetch("/api/admin/prescriptions/"+entry.id, {
+                        method:"PUT",headers:{"Content-Type":"application/json"},
+                        body:JSON.stringify({status:btn.value,note:card.querySelector("input").value})
+                    });
+                    if (!result.ok) throw new Error();
+                    await loadReviews();
+                } catch {alert("Unable to save. Refresh the queue and try again.");}
+            });
+            list.append(card);
+        }
+    } catch(error) {list.textContent = error.message;}
+}
+document.getElementById("reviews-tab").onclick = loadReviews;
+document.getElementById("reloadReviews").onclick = loadReviews;

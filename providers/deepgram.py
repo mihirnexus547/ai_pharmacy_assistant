@@ -2,7 +2,7 @@
 Deepgram Live Speech-to-Text Provider.
 """
 
-from database import database
+from services.languages import speech_language
 import asyncio
 import json
 import os
@@ -23,11 +23,11 @@ class DeepgramClient:
 
         self.transcript_queue = asyncio.Queue()
 
-    async def connect(self, encoding="linear16", sample_rate=16000):
+    async def connect(self, encoding="linear16", sample_rate=16000, language="auto"):
 
         url = (
             f"wss://api.deepgram.com/v1/listen"
-            f"?encoding={encoding}"
+            f"?encoding={encoding}&model=nova-3&language={speech_language(language)}"
             f"&sample_rate={sample_rate}"
             f"&channels=1"
             f"&interim_results=true"

@@ -14,33 +14,30 @@ class ElevenLabsProvider:
 
     def __init__(self):
 
-        self.client = ElevenLabs(
-            api_key=os.getenv("ELEVENLABS_API_KEY")
-        )
+        self.client = ElevenLabs(api_key=os.getenv("ELEVENLABS_API_KEY"))
 
-        self.voice_id = os.getenv(
-            "ELEVENLABS_VOICE_ID"
-        )
+        self.voice_id = os.getenv("ELEVENLABS_VOICE_ID")
 
     def text_to_speech(
         self,
         text: str,
         output_format: str = "mp3_44100_128",
+        language: str = "auto",
     ) -> bytes:
         """
         Generate complete speech.
         """
 
         audio = self.client.text_to_speech.convert(
-
             voice_id=self.voice_id,
-
-            model_id="eleven_flash_v2_5",
-
+            model_id=(
+                "eleven_flash_v2_5"
+                if language in ("en", "hi", "hinglish")
+                else "eleven_v3"
+            ),
+            language_code=language if language in ("en", "hi", "gu", "mr") else None,
             text=text,
-
             output_format=output_format,
-
         )
 
         return b"".join(audio)
@@ -49,21 +46,22 @@ class ElevenLabsProvider:
         self,
         text: str,
         output_format: str = "mp3_44100_128",
+        language: str = "auto",
     ):
         """
         Stream speech chunks.
         """
 
         audio_stream = self.client.text_to_speech.convert(
-
             voice_id=self.voice_id,
-
-            model_id="eleven_flash_v2_5",
-
+            model_id=(
+                "eleven_flash_v2_5"
+                if language in ("en", "hi", "hinglish")
+                else "eleven_v3"
+            ),
+            language_code=language if language in ("en", "hi", "gu", "mr") else None,
             text=text,
-
             output_format=output_format,
-
         )
 
         for chunk in audio_stream:
