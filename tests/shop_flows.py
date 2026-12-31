@@ -384,6 +384,27 @@ class ShopTests(unittest.TestCase):
         self.assertIn("Confirm reservation", status)
         self.assertNotIn("ચુકવણી", status)
 
+    def test_empty_model_reply_after_catalog_search(self):
+        from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+        from services.cart_replies import verify_web_reply
+        with SessionLocal() as db:
+            db.get(Medicine, 6).manufacturer = "OtherCo"
+            db.commit()
+        state = {"messages": [
+            HumanMessage(content="Which manufacturers?"),
+            ToolMessage(name="search_medicine", tool_call_id="search", content=(
+                "Catalog ID: 5, Brand Name: Test5\nCatalog ID: 6, Brand Name: Test6"
+            )),
+            AIMessage(id="blank", content=""),
+        ]}
+        config = {"configurable": {"thread_id": self.owner, "language": "gu"}}
+        replacement = verify_web_reply(state, config)["messages"][0]
+        self.assertEqual(replacement.id, "blank")
+        self.assertIn("કંપની", replacement.content)
+        self.assertIn("OtherCo", replacement.content)
+        self.assertIn("TestCo", replacement.content)
+        self.assertFalse(self.state()["cart"]["lines"])
+
     def test_voice_socket(self):
         class Speech:
             def __init__(self):

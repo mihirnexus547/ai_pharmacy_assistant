@@ -47,8 +47,7 @@ def _build_groq_model(model_name: str, api_key: str) -> ChatGroq:
 def get_llm() -> Runnable:
     """
     Returns the configured LLM chain with automatic fallbacks:
-    Gemini (3.8 Flash -> 4 Hydrogen -> Helium -> 2.5 Flash Lite)
-    followed by Groq (openai/gpt-oss-120b -> openai/gpt-oss-20b).
+    Try the configured Gemini model first, then the other Gemini models and Groq.
     """
     has_gemini = bool(settings.GEMINI_API_KEY and settings.GEMINI_API_KEY != "DUMMY_GEMINI_API_KEY")
     has_groq = bool(settings.GROQ_API_KEY and settings.GROQ_API_KEY != "DUMMY_GROQ_API_KEY")

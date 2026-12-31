@@ -7,6 +7,7 @@ from langchain_core.messages import AIMessage
 from langchain_core.runnables import RunnableConfig
 
 from database.database import SessionLocal
+from database.models import Medicine
 from services.shopping import last_receipt, snapshot
 
 # Keep checkout actions out of free-form replies, including after a failed tool call.
@@ -41,12 +42,37 @@ def status_question(message):
     return bool(_STATUS.search(message))
 
 
-def cart_reply(owner, language, message, *, failed=False, status=False):
+def reply_language(language, message):
     if language == "auto":
         if re.search(r"[\u0a80-\u0aff]|\b(?:shu|gyo|thayu|thai)\b", message, re.I):
             language = "gu"
         elif re.search(r"[\u0900-\u097f]", message):
             language = "mr" if re.search("झाल|आहे|माझ|करा", message) else "hi"
+    return language
+
+
+def empty_reply(language, search):
+    """Recover a usable response when a provider returns only reasoning or no text."""
+    prompts = {
+        "gu": ("કઈ કંપનીની દવા પસંદ કરશો?", "જવાબ મળ્યો નથી. કૃપા કરીને ફરી પ્રયાસ કરો."),
+        "hi": ("किस कंपनी की दवा चाहिए?", "जवाब नहीं मिला। कृपया फिर कोशिश करें।"),
+        "mr": ("कोणत्या कंपनीचे औषध हवे आहे?", "उत्तर मिळाले नाही. कृपया पुन्हा प्रयत्न करा."),
+        "hinglish": ("Kaunsi company chahiye?", "Jawab nahi mila. Dobara try karein."),
+    }
+    question, retry = prompts.get(language, ("Which manufacturer would you prefer?", "I couldn’t get a reply. Please try again."))
+    if not search:
+        return retry
+    ids = re.findall(r"^Catalog ID: (\d+),", search.text, re.M)
+    with SessionLocal() as db:
+        products = db.query(Medicine).filter(Medicine.id.in_([int(i) for i in ids]), Medicine.stock > 0).all()
+        makers = sorted({m.manufacturer for m in products})
+        if len(makers) > 1:
+            return f"{question} {', '.join(makers)}"
+    return retry
+
+
+def cart_reply(owner, language, message, *, failed=False, status=False):
+    language = reply_language(language, message)
     title, empty, pending, error, previous, missing = _COPY.get(language, _COPY["en"])
     with SessionLocal() as db:
         cart = snapshot(db, owner)
@@ -86,8 +112,14 @@ def verify_web_reply(state, config: RunnableConfig):
             tools.setdefault(msg.name, msg)
     write = tools.get("shopping_cart")
     read = "view_cart" in tools
-    if not write and not read and not _CLAIM.search(final.text):
-        return {}
+    options = config["configurable"]
+    lang = reply_language(options.get("language", "auto"), user_text)
+    if not write and not read:
+        if not final.text.strip():
+            answer = empty_reply(lang, tools.get("search_medicine"))
+            return {"messages": [AIMessage(id=final.id, content=answer)]}
+        if not _CLAIM.search(final.text):
+            return {}
     failed = False
     if write:
         try:
@@ -95,9 +127,8 @@ def verify_web_reply(state, config: RunnableConfig):
             failed = "version" not in result or "error" in result
         except (TypeError, ValueError):
             failed = True
-    options = config["configurable"]
     answer = cart_reply(
-        options["thread_id"], options.get("language", "auto"), user_text,
+        options["thread_id"], lang, user_text,
         failed=failed, status=read and not write,
     )
     return {"messages": [AIMessage(id=final.id, content=answer)]}
