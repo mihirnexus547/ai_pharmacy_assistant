@@ -141,10 +141,15 @@ async def websocket_twilio(websocket: WebSocket, language: Language = "auto"):
 
             if response:
                 # 2. Measure TTS Latency
+                tts_lang = (
+                    basket.language
+                    if language == "auto" and basket.language in PROMPTS
+                    else language
+                )
                 tts_start = time.perf_counter()
                 audio = await asyncio.to_thread(
                     tts.text_to_speech,
-                    language=language,
+                    language=tts_lang,
                     text=response,
                     output_format="ulaw_8000",
                 )
@@ -182,7 +187,6 @@ async def websocket_twilio(websocket: WebSocket, language: Language = "auto"):
                 speech_final = message.get("speech_final", False)
 
                 if transcript:
-                    basket.reset()
                     spoken = alternatives[0].get("languages") or []
                     detected = spoken[0].split("-")[0] if spoken else language
                     if detected in PROMPTS:
@@ -214,6 +218,8 @@ async def websocket_twilio(websocket: WebSocket, language: Language = "auto"):
 
                     if not full_transcript:
                         continue
+
+                    basket.reset()
 
                     # Cancel any existing response task
                     if response_task and not response_task.done():

@@ -27,20 +27,33 @@ class ElevenLabsProvider:
         """
         Generate complete speech.
         """
-
-        audio = self.client.text_to_speech.convert(
-            voice_id=self.voice_id,
-            model_id=(
-                "eleven_flash_v2_5"
-                if language in ("en", "hi", "hinglish")
-                else "eleven_v3"
-            ),
-            language_code=language if language in ("en", "hi", "gu", "mr") else None,
-            text=text,
-            output_format=output_format,
+        model_id = (
+            "eleven_flash_v2_5"
+            if language in ("en", "hi", "hinglish")
+            else "eleven_v3"
         )
+        language_code = language if language in ("en", "hi", "gu", "mr") else None
 
-        return b"".join(audio)
+        try:
+            audio = self.client.text_to_speech.convert(
+                voice_id=self.voice_id,
+                model_id=model_id,
+                language_code=language_code,
+                text=text,
+                output_format=output_format,
+            )
+            return b"".join(audio)
+        except Exception:
+            if model_id != "eleven_v3" or language != "auto":
+                raise
+            audio = self.client.text_to_speech.convert(
+                voice_id=self.voice_id,
+                model_id="eleven_flash_v2_5",
+                language_code=None,
+                text=text,
+                output_format=output_format,
+            )
+            return b"".join(audio)
 
     def stream_text_to_speech(
         self,

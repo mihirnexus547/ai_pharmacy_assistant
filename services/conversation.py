@@ -19,6 +19,11 @@ _INVALID_KEY_MSG = (
     "Please check and update your `GEMINI_API_KEY` or `GROQ_API_KEY` in the environment variables."
 )
 
+_RATE_LIMIT_MSG = (
+    "I'm currently experiencing high traffic and temporary rate limits. "
+    "Please wait a few seconds and try again."
+)
+
 
 def _has_configured_llm_key() -> bool:
     has_gemini = bool(
@@ -37,6 +42,27 @@ def _is_invalid_api_key_error(err: Exception) -> bool:
         or "API_KEY_INVALID" in err_str
         or "Invalid API Key" in err_str
     )
+
+
+def _is_rate_limit_error(err: Exception) -> bool:
+    err_name = type(err).__name__
+    err_str = str(err)
+    return (
+        "RateLimitError" in err_name
+        or "RESOURCE_EXHAUSTED" in err_str
+        or "rate_limit_exceeded" in err_str
+        or "429" in err_str
+    )
+
+
+def _friendly_llm_error(session_id: str, err: Exception) -> str | None:
+    if _is_invalid_api_key_error(err):
+        logger.error(f"[{session_id}] ASSISTANT (Invalid API Key): {_INVALID_KEY_MSG}")
+        return _INVALID_KEY_MSG
+    if _is_rate_limit_error(err):
+        logger.warning(f"[{session_id}] ASSISTANT (Rate limit / quota exhausted): {err}")
+        return _RATE_LIMIT_MSG
+    return None
 
 
 def _extract_text_content(content) -> str:
@@ -100,11 +126,9 @@ class ConversationService:
             return assistant_response
 
         except Exception as e:
-            if _is_invalid_api_key_error(e):
-                logger.error(
-                    f"[{session_id}] ASSISTANT (Invalid API Key): {_INVALID_KEY_MSG}"
-                )
-                return _INVALID_KEY_MSG
+            friendly = _friendly_llm_error(session_id, e)
+            if friendly:
+                return friendly
             import traceback
 
             traceback.print_exc()
@@ -167,11 +191,9 @@ class ConversationService:
                     yield text
 
         except Exception as e:
-            if _is_invalid_api_key_error(e):
-                logger.error(
-                    f"[{session_id}] ASSISTANT (Invalid API Key): {_INVALID_KEY_MSG}"
-                )
-                yield _INVALID_KEY_MSG
+            friendly = _friendly_llm_error(session_id, e)
+            if friendly:
+                yield friendly
                 return
             logger.exception("Streaming failed.")
         finally:

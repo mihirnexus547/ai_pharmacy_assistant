@@ -28,7 +28,15 @@ const ordersSearch = document.getElementById("ordersSearch");
 async function loadAdminData() {
     try {
         const res = await fetch("/api/admin/data?_=" + new Date().getTime());
-        adminData = await res.json();
+        if (res.status === 401) {
+            window.location.href = "/login";
+            return;
+        }
+        const data = await res.json();
+        if (!res.ok) {
+            throw new Error(data.detail || `Failed to load admin data (${res.status})`);
+        }
+        adminData = data;
         
         renderMedicines(adminData.medicines);
         renderCustomers(adminData.customers);

@@ -20,8 +20,9 @@ class DeepgramClient:
     def __init__(self):
 
         self.websocket = None
-
         self.transcript_queue = asyncio.Queue()
+        self._receive_task = None
+        self._keepalive_task = None
 
     async def connect(self, encoding="linear16", sample_rate=16000, language="auto"):
 
@@ -36,7 +37,6 @@ class DeepgramClient:
             f"&endpointing=500"
         )
 
-
         self.websocket = await websockets.connect(
             url,
             additional_headers={
@@ -44,9 +44,8 @@ class DeepgramClient:
             },
         )
 
-        asyncio.create_task(
-            self._receive_loop()
-        )
+        self._receive_task = asyncio.create_task(self._receive_loop())
+        self._keepalive_task = asyncio.create_task(self._keepalive_loop())
 
     async def send_audio(
         self,
@@ -57,6 +56,19 @@ class DeepgramClient:
 
             await self.websocket.send(audio)
 
+    async def _keepalive_loop(self):
+        """Send periodic KeepAlive messages so Deepgram does not drop idle connections."""
+        keepalive = json.dumps({"type": "KeepAlive"})
+        try:
+            while self.websocket:
+                await asyncio.sleep(5)
+                if self.websocket:
+                    await self.websocket.send(keepalive)
+        except asyncio.CancelledError:
+            pass
+        except Exception:
+            pass
+
     async def _receive_loop(self):
         try:
             async for message in self.websocket:
@@ -66,6 +78,10 @@ class DeepgramClient:
                         await self.transcript_queue.put(data)
                 except Exception:
                     pass
+        except asyncio.CancelledError:
+            pass
+        except Exception:
+            pass
         finally:
             await self.transcript_queue.put(None)
 
@@ -75,9 +91,15 @@ class DeepgramClient:
             raise Exception("Deepgram connection closed")
         return msg
 
-
     async def close(self):
-
+        for task in (self._keepalive_task, self._receive_task):
+            if task and not task.done():
+                task.cancel()
+        self._keepalive_task = None
+        self._receive_task = None
         if self.websocket:
-
-            await self.websocket.close()
+            try:
+                await self.websocket.close()
+            except Exception:
+                pass
+            self.websocket = None

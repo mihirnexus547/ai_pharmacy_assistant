@@ -93,9 +93,13 @@ async def websocket_audio(
 
                     # Generate ONE MP3 -> measure TTS
                     tts_start = time.perf_counter()
-                    audio = await asyncio.to_thread(
-                        voice_service.generate_speech, response, language
-                    )
+                    try:
+                        audio = await asyncio.to_thread(
+                            voice_service.generate_speech, response, language
+                        )
+                    except Exception as tts_err:
+                        logger.error(f"[{session_id}] TTS synthesis failed: {tts_err}")
+                        continue
                     tts_ms = (time.perf_counter() - tts_start) * 1000
                     logger.info(
                         f"[{session_id}] [Latency] TTS Synthesis (ElevenLabs) took: {tts_ms:.2f} ms"
