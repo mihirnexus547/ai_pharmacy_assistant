@@ -45,18 +45,28 @@ def search_medicine(medicine_name: str) -> str:
         from sqlalchemy import func
         from database.models import Medicine
 
-        # Fetch all matching medicines by name or generic name
-        medicines = db.query(Medicine).filter(
-            (func.lower(Medicine.name) == medicine_name.lower()) |
-            (func.lower(Medicine.generic_name) == medicine_name.lower())
-        ).all()
-
+        # Prefer an exact product name over other brands with the same generic.
+        # A spoken query often includes strength or manufacturer as well.
+        import re
+        term = " ".join(medicine_name.split()).casefold()
+        if not term:
+            return "Medicine not found."
+        medicines = db.query(Medicine).filter(func.lower(Medicine.name) == term).all()
         if not medicines:
-            # Try partial matching if exact name fails
-            medicines = db.query(Medicine).filter(
-                (Medicine.name.ilike(f"%{medicine_name}%")) |
-                (Medicine.generic_name.ilike(f"%{medicine_name}%"))
-            ).all()
+            compact = re.sub(r"(?<=\d)\s+(?=(?:mcg|mg|ml|g)\b)", "", term)
+            strength = func.replace(func.lower(Medicine.strength), " ", "")
+            query = db.query(Medicine)
+            for word in compact.split()[:12]:
+                query = query.filter(
+                    Medicine.name.icontains(word, autoescape=True)
+                    | Medicine.generic_name.icontains(word, autoescape=True)
+                    | Medicine.manufacturer.icontains(word, autoescape=True)
+                    | (strength == word)
+                )
+            medicines = query.all()
+            name_matches = [m for m in medicines if m.name.casefold() in term]
+            if name_matches:
+                medicines = name_matches
 
         if not medicines:
             return "Medicine not found."

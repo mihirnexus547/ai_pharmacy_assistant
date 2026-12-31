@@ -6,6 +6,7 @@ import time
 
 from services.agent import agent, web_agent
 from services.cart_replies import cart_reply, status_question
+from services.cart_selection import select_manufacturer
 from services.logger import logger
 from app.config import settings
 from utils.latency import LLMLatencyCallback
@@ -97,6 +98,10 @@ class ConversationService:
         browser = session_id.startswith("web-")
         if browser and status_question(message):
             return cart_reply(session_id, language, message, status=True)
+        if browser:
+            selection = select_manufacturer(web_agent, session_id, language, message)
+            if selection:
+                return selection
         if not _has_configured_llm_key():
             logger.warning(
                 f"[{session_id}] ASSISTANT (API Key missing/dummy): {_MISSING_KEY_MSG}"

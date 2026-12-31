@@ -405,6 +405,36 @@ class ShopTests(unittest.TestCase):
         self.assertIn("TestCo", replacement.content)
         self.assertFalse(self.state()["cart"]["lines"])
 
+    def test_manufacturer_followup_without_model(self):
+        from tools.medicine_tools import search_medicine
+        with SessionLocal() as db:
+            for maker in ("TestCo", "MakerB"):
+                db.add(Medicine(name="SampleTab", strength="500 mg", stock=12,
+                                generic_name="SampleDrug", manufacturer=maker, price=10))
+            db.commit()
+        for term in ("SampleTab 500 mg", "SampleTab 500mg MakerB"):
+            self.assertIn("MakerB", search_medicine.invoke({"medicine_name": term}))
+        self.assertNotIn("MakerB", search_medicine.invoke({"medicine_name": "SampleTab 50 mg"}))
+        def say(message):
+            return self.client.post("/chat", json={
+                "session_id": "tester", "message": message, "language": "gu"
+            }).json()["response"]
+        ask = "મારે SampleTab 500 mg નું 1 યુનિટ કાર્ટમાં ઉમેરવું છે."
+        question = say(ask)
+        self.assertIn("કંપની", question)
+        self.assertIn("MakerB", question)
+        self.assertFalse(self.state()["cart"]["lines"])
+        response = say("MakerB")
+        self.assertIn("Confirm reservation", response)
+        self.assertIn("MakerB", response)
+        line = self.state()["cart"]["lines"][0]
+        self.assertEqual((line["manufacturer"], line["quantity"]), ("MakerB", 1))
+        self.assertIn("MakerB", say("shu order thai gyo"))
+        say(ask)
+        self.add(2, 1)
+        self.assertIn("બદલાયું નથી", say("TestCo"))
+        self.assertEqual(len(self.state()["cart"]["lines"]), 2)
+
     def test_voice_socket(self):
         class Speech:
             def __init__(self):
