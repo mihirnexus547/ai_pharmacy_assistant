@@ -43,6 +43,15 @@ async function loadAdminData() {
         renderOrders(adminData.orders);
         renderSessions(adminData.chats);
 
+        const kpiMedicines = document.getElementById("kpiMedicines");
+        const kpiLowStock = document.getElementById("kpiLowStock");
+        const kpiOrders = document.getElementById("kpiOrders");
+        const kpiChats = document.getElementById("kpiChats");
+        if (kpiMedicines) kpiMedicines.textContent = adminData.medicines.length;
+        if (kpiLowStock) kpiLowStock.textContent = adminData.medicines.filter(m => m.stock <= 10).length;
+        if (kpiOrders) kpiOrders.textContent = adminData.orders.length;
+        if (kpiChats) kpiChats.textContent = Object.keys(adminData.chats || {}).length;
+
         // Populate dropdowns in addOrderModal
         const orderCustomerSelect = document.getElementById("orderCustomerSelect");
         const orderMedicineSelect = document.getElementById("orderMedicineSelect");
