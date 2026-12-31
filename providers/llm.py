@@ -28,7 +28,8 @@ def _build_gemini_model(model_name: str, api_key: str) -> ChatGoogleGenerativeAI
         api_key=api_key,
         temperature=settings.LLM_TEMPERATURE,
         max_output_tokens=settings.MAX_TOKENS,
-        max_retries=1,
+        max_retries=0,
+        timeout = 10,
     )
 
 
@@ -38,7 +39,8 @@ def _build_groq_model(model_name: str, api_key: str) -> ChatGroq:
         api_key=api_key,
         temperature=settings.LLM_TEMPERATURE,
         max_tokens=settings.MAX_TOKENS,
-        max_retries=1,
+        max_retries=0,
+        timeout=10,
     )
 
 
