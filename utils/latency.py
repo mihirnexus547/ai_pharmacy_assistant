@@ -90,8 +90,11 @@ class LLMLatencyCallback(BaseCallbackHandler):
         if start is not None:
             ms = (time.perf_counter() - start) * 1000
             self.llm_total_ms += ms
+            status = getattr(error, "status_code", None)
+            status_part = f", status={status}" if status is not None else ""
+            detail = " ".join(str(error).split())[:300]
             logger.warning(
-                f"[{self.session_id}] [Latency] LLM FAIL ({model}): {ms:.2f} ms ({type(error).__name__})"
+                f"[{self.session_id}] [Latency] LLM FAIL ({model}): {ms:.2f} ms ({type(error).__name__}{status_part}) | {detail}"
             )
 
     def on_tool_start(
