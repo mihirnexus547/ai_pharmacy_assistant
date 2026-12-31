@@ -24,6 +24,12 @@
         return data;
     }
 
+    function setCartCount(count) {
+        const badge = byId("cartCount");
+        badge.textContent = count;
+        badge.parentElement.setAttribute("aria-label", "Open cart, " + count + (count === 1 ? " item" : " items"));
+    }
+
     let refreshId = 0;
     async function refresh() {
         if (!sessionStorage.getItem("session_id")) return;
@@ -32,7 +38,7 @@
         const next = await api();
         if (SESSION_ID !== profile || seq !== refreshId) return;
         state = next;
-        byId("cartCount").textContent = state.cart.lines.length;
+        setCartCount(state.cart.lines.length);
         const count = state.alerts.filter(a=>a.unread).length;
         byId("unread").textContent = count || "";
         banner.hidden = !count;
@@ -154,10 +160,11 @@
         byId("panelTitle").textContent = titles[next];
         document.querySelectorAll("#shopTabs [data-tab]").forEach(btn => {
             btn.classList.toggle("active", btn.dataset.tab === next);
+            btn.setAttribute("aria-pressed", String(btn.dataset.tab === next));
         });
         ({catalog,cart,alerts,rx,schedule})[next]?.();
         if (!dialog.open) dialog.showModal();
-        dialog.scrollTop=0;
+        body.scrollTop=0;
     }
 
     async function push() {
@@ -235,12 +242,12 @@
     }
 
     function openPanel(name) {
-        if (busy) return;
+        if (busy || !requireSession(() => openPanel(name))) return;
         byId("panelTitle").textContent=titles[name];
         feedback.textContent="";
         body.textContent="Loading…";
         dialog.showModal();
-        refresh().then(()=>show(name)).catch(report);
+        refresh().then(()=>{ if (dialog.open && state) show(name); }).catch(report);
     }
     document.querySelectorAll("[data-panel]").forEach(btn=>btn.onclick=()=>openPanel(btn.dataset.panel));
     document.querySelectorAll("#shopTabs [data-tab]").forEach(btn=>btn.onclick=()=>{
@@ -259,12 +266,13 @@
     function update() {
         if (!busy && !dialog.open) refresh().catch(()=>{
             byId("cartCount").textContent = "–";
+            byId("cartCount").parentElement.setAttribute("aria-label", "Open cart");
         });
     }
     window.addEventListener("pharmacy:refresh",update);
     window.addEventListener("pharmacy:logout",()=>{
         ++refreshId;
-        state=null; purchased=[]; banner.hidden=true; byId("unread").textContent=""; byId("cartCount").textContent="0";
+        state=null; purchased=[]; banner.hidden=true; byId("unread").textContent=""; setCartCount(0);
         search=""; body.replaceChildren(); dialog.close();
     });
     setInterval(()=>{if(!document.hidden && !busy && (!dialog.open || panel==="alerts")){

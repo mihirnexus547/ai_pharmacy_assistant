@@ -8,8 +8,6 @@
 const startBtn = document.getElementById("startBtn");
 const stopBtn = document.getElementById("stopBtn");
 const clearBtn = document.getElementById("clearBtn");
-const clearBtnMobile = document.getElementById("clearBtnMobile");
-const micBtnMobile = document.getElementById("micBtnMobile");
 const chatContainer = document.getElementById("chatContainer");
 const thinkingIndicator = document.getElementById("thinkingIndicator");
 const connectionStatus = document.getElementById("connectionStatus");
@@ -18,7 +16,7 @@ const waveform = document.getElementById("waveform");
 const audioPlayer = document.getElementById("audioPlayer");
 const textInput = document.getElementById("textInput");
 const sendBtn = document.getElementById("sendBtn");
-const suggestionsContainer = document.getElementById("suggestionsContainer");
+const voiceStrip = document.querySelector(".voice-strip");
 const language = document.getElementById("language");
 language.value = localStorage.getItem("pharm_language") || "auto";
 language.onchange = async () => {
@@ -27,7 +25,7 @@ language.onchange = async () => {
         await stopVoiceChat();
         startVoiceChat();
     }
-    welcomeMessage();
+    if (!document.body.classList.contains("in-chat")) welcomeMessage();
 };
 const logoutBtn = document.getElementById("logoutBtn");
 
@@ -50,6 +48,12 @@ const waveformSpans = document.querySelectorAll("#waveform span");
 // Conversation State
 let SESSION_ID = "default";
 let lastTranscript = "";
+const compactScreen = window.matchMedia("(max-width: 650px)");
+function updatePlaceholder() {
+    textInput.placeholder = compactScreen.matches ? "Ask PharmAssist…" : "Ask about medicines, stock, or reservations...";
+}
+compactScreen.addEventListener("change", updatePlaceholder);
+updatePlaceholder();
 
 // Dynamic WebSocket URL
 function getWebSocketUrl() {
@@ -83,6 +87,7 @@ function scrollBottom() {
 ============================================================ */
 function setStatus(text) {
     voiceStatus.textContent = text;
+    voiceStrip.hidden = !text;
 }
 
 function setConnection(text, colorClass) {
@@ -104,11 +109,13 @@ function setConnection(text, colorClass) {
 ============================================================ */
 function showThinking() {
     thinkingIndicator.classList.add("show");
+    clearBtn.disabled = true;
     scrollBottom();
 }
 
 function hideThinking() {
     thinkingIndicator.classList.remove("show");
+    clearBtn.disabled = false;
 }
 
 /* ============================================================
@@ -118,24 +125,15 @@ function addAssistantMessage(text) {
     const wrapper = document.createElement("div");
     wrapper.className = "assistant-row";
     wrapper.innerHTML = `
-        <div class="avatar assistant-avatar">
-            <i class="bi bi-robot"></i>
-        </div>
+        <div class="avatar assistant-avatar" aria-hidden="true"></div>
         <div>
-            <div class="message assistant-message">
-                <div class="message-head">
-                    <h6>PharmAssist</h6>
-                    <button type="button" class="msg-copy-btn" title="Copy message" aria-label="Copy message">
-                        <i class="bi bi-clipboard"></i>
-                    </button>
-                </div>
-                <p></p>
+            <div class="message-head">PharmAssist <span class="time">${currentTime()}</span>
+                <button class="msg-copy-btn" title="Copy message" aria-label="Copy message">
+                    <svg><use href="#copy"/></svg>
+                </button>
             </div>
-            <div class="time">
-                ${currentTime()}
-            </div>
-        </div>
-    `;
+            <div class="message assistant-message"><p dir="auto"></p></div>
+        </div>`;
     wrapper.querySelector("p").textContent = text;
     if (text.includes("Confirm reservation") || text.includes("Medicines")) {
         const review = document.createElement("button");
@@ -154,9 +152,9 @@ function addAssistantMessage(text) {
     copyBtn.onclick = async () => {
         try {
             await navigator.clipboard.writeText(text);
-            copyBtn.innerHTML = '<i class="bi bi-check2"></i>';
+            copyBtn.innerHTML = '<svg><use href="#tick"/></svg>';
             setTimeout(() => {
-                copyBtn.innerHTML = '<i class="bi bi-clipboard"></i>';
+                copyBtn.innerHTML = '<svg><use href="#copy"/></svg>';
             }, 1400);
         } catch (err) {
             console.error("Copy failed:", err);
@@ -169,20 +167,14 @@ function addAssistantMessage(text) {
 function addUserMessage(text) {
     const wrapper = document.createElement("div");
     wrapper.className = "user-row";
+    document.body.classList.add("in-chat");
     wrapper.innerHTML = `
         <div>
-            <div class="message user-message">
-                <h6>You</h6>
-                <p></p>
-            </div>
-            <div class="time" style="text-align:right">
-                ${currentTime()}
-            </div>
+            <div class="message-head"><span class="time">${currentTime()}</span> You</div>
+            <div class="message user-message"><p dir="auto"></p></div>
         </div>
-        <div class="avatar user-avatar">
-            <i class="bi bi-person-fill"></i>
-        </div>
-    `;
+        <div class="avatar user-avatar" aria-hidden="true"></div>`;
+    wrapper.querySelector(".user-avatar").textContent = firstInitial(SESSION_ID);
     wrapper.querySelector("p").textContent = text;
     chatContainer.appendChild(wrapper);
     scrollBottom();
@@ -192,8 +184,10 @@ function addUserMessage(text) {
     WELCOME MESSAGE
 ============================================================ */
 function welcomeMessage() {
+    document.body.classList.remove("in-chat");
+    chatContainer.replaceChildren();
     const greeting = {
-        auto: "Hello! Type or speak in English, Hindi, Gujarati, Marathi or Hinglish. I can check stock or help you build a cart.",
+        auto: "Hi! I’m PharmAssist. You can type or speak in English, Hindi, Gujarati, Marathi or Hinglish.",
         en: "Hello! Ask me about medicines, stock, prices or reservations.",
         hi: "नमस्ते! आप दवाओं की उपलब्धता, कीमत और बुकिंग के बारे में पूछ सकते हैं।",
         gu: "નમસ્તે! તમે દવાઓની ઉપલબ્ધતા, કિંમત અને બુકિંગ વિશે પૂછી શકો છો.",
@@ -208,14 +202,11 @@ function welcomeMessage() {
     CLEAR CHAT
 ============================================================ */
 const clearAction = () => {
-    chatContainer.innerHTML = "";
     welcomeMessage();
 };
 
 clearBtn.onclick = clearAction;
-if (clearBtnMobile) {
-    clearBtnMobile.onclick = clearAction;
-}
+
 
 /* ============================================================
     AUDIO VISUALIZATION (REAL-TIME)
@@ -280,7 +271,7 @@ function setupAssistantAnalyser() {
     AUDIO PLAYER EVENT HANDLERS
 ============================================================ */
 audioPlayer.onplay = () => {
-    setStatus("🔊 Speaking");
+    setStatus("Speaking");
     setConnection("Speaking", "speaking");
     waveform.style.opacity = "1";
     
@@ -292,7 +283,7 @@ audioPlayer.onplay = () => {
 };
 
 audioPlayer.onended = () => {
-    setStatus("🎤 Listening");
+    setStatus("Listening");
     setConnection("Listening", "listening");
     waveform.style.opacity = "0.7";
     
@@ -314,7 +305,7 @@ function interruptAssistantSpeech() {
         audioPlayer.currentTime = 0;
         
         // Revert UI to listening state
-        setStatus("🎤 Listening");
+        setStatus("Listening");
         setConnection("Listening", "listening");
         waveform.style.opacity = "0.7";
         
@@ -333,7 +324,11 @@ function interruptAssistantSpeech() {
     WEBSOCKET (VOICE CHAT)
 ============================================================ */
 async function startVoiceChat() {
+    if (!requireSession(startVoiceChat)) return;
+    document.body.classList.add("in-chat");
     if (socket && socket.readyState < 2) return;
+    startBtn.disabled = true;
+    stopBtn.disabled = false;
     setStatus("Connecting...");
     setConnection("Connecting...", "thinking-state");
 
@@ -383,14 +378,9 @@ async function startVoiceChat() {
             // State changes
             startBtn.disabled = true;
             stopBtn.disabled = false;
-            if (micBtnMobile) {
-                micBtnMobile.innerHTML = '<i class="bi bi-stop-fill"></i>';
-                micBtnMobile.classList.add("listening-active");
-                micBtnMobile.title = "Stop Listening";
-            }
             
-            setStatus("🎤 Listening");
-            setConnection("Connected", "connected");
+            setStatus("Listening");
+            setConnection("Listening", "listening");
             waveform.style.opacity = "0.7";
 
             // Run visualizer pointing to microphone input
@@ -400,9 +390,8 @@ async function startVoiceChat() {
         } catch (err) {
             if (socket !== active) return;
             console.error("Microphone or AudioContext Error:", err);
-            setStatus("Mic Access Denied");
-            setConnection("Error", "disconnected");
-            stopVoiceChat();
+            await stopVoiceChat();
+            setStatus("Microphone unavailable. Check browser permissions or use text.");
         }
     };
 
@@ -417,7 +406,7 @@ async function startVoiceChat() {
                     interruptAssistantSpeech();
                 }
                 lastTranscript = message.text;
-                setStatus(`🎙️ You: "${message.text}..."`);
+                setStatus(`You: "${message.text}..."`);
             }
 
 
@@ -449,8 +438,8 @@ async function startVoiceChat() {
     socket.onerror = (err) => {
         if (active !== socket) return;
         console.error("WebSocket Voice Error:", err);
-        setStatus("Connection Error");
-        setConnection("Error", "disconnected");
+        stopVoiceChat();
+        setStatus("Voice connection failed. You can still type a message.");
     };
 
     socket.onclose = () => {
@@ -462,7 +451,8 @@ async function stopVoiceChat() {
     const previous = socket;
     socket = null;
     previous?.close();
-    setStatus("Ready for voice or text");
+    setStatus("");
+    if (!chatContainer.querySelector(".user-row")) document.body.classList.remove("in-chat");
     setConnection("Chat ready", "connected");
     lastTranscript = "";
     audioPlayer.pause();
@@ -494,26 +484,12 @@ async function stopVoiceChat() {
 
     startBtn.disabled = false;
     stopBtn.disabled = true;
-    if (micBtnMobile) {
-        micBtnMobile.innerHTML = '<i class="bi bi-mic-fill"></i>';
-        micBtnMobile.classList.remove("listening-active");
-        micBtnMobile.title = "Start Listening";
-    }
     waveform.style.opacity = "0.3";
 }
 
 startBtn.onclick = startVoiceChat;
 stopBtn.onclick = stopVoiceChat;
 
-if (micBtnMobile) {
-    micBtnMobile.onclick = () => {
-        if (socket && socket.readyState === WebSocket.OPEN) {
-            stopVoiceChat();
-        } else {
-            startVoiceChat();
-        }
-    };
-}
 
 /* ============================================================
     TEXT CHAT (HTTP POST)
@@ -523,6 +499,7 @@ let isSending = false;
 async function sendTextMessage(messageText) {
     if (isSending || !messageText.trim()) return;
 
+    if (!requireSession(() => sendTextMessage(messageText))) return;
     isSending = true;
     sendBtn.disabled = true;
 
@@ -566,7 +543,7 @@ async function sendTextMessage(messageText) {
     } catch (err) {
         console.error("Text chat error:", err);
         hideThinking();
-        addAssistantMessage("Sorry, I encountered an error processing your request. Please try again.");
+        if (SESSION_ID === senderProfile) addAssistantMessage("I couldn’t send that message. Please try again.");
     } finally {
         isSending = false;
         sendBtn.disabled = false;
@@ -580,7 +557,7 @@ sendBtn.onclick = () => {
 };
 
 textInput.onkeydown = (event) => {
-    if (event.key === "Enter") {
+    if (event.key === "Enter" && !event.isComposing) {
         sendTextMessage(textInput.value);
     }
 };
@@ -604,65 +581,72 @@ const sessionSubmitBtn = document.getElementById("sessionSubmitBtn");
 const sessionBadge = document.getElementById("sessionBadge");
 const sessionNameText = document.getElementById("sessionNameText");
 
-function initSession() {
-    const savedSession = sessionStorage.getItem("session_id");
-    if (savedSession) {
-        SESSION_ID = savedSession;
-        sessionNameText.innerText = SESSION_ID;
-        welcomeMessage();
-    } else {
-        showSessionModal();
-    }
+let pendingAction = null;
+
+function firstInitial(name) {
+    return Array.from(name.trim())[0]?.toLocaleUpperCase() || "";
 }
 
-function showSessionModal() {
-    sessionInput.value = SESSION_ID === "default" ? "" : SESSION_ID;
-    sessionModal.classList.add("show");
-    setTimeout(() => sessionInput.focus(), 300);
-}
-
-function hideSessionModal() {
-    sessionModal.classList.remove("show");
-}
-
-function submitSession() {
-    const val = sessionInput.value.trim();
-    if (!val) return;
-    
-    if (socket) stopVoiceChat();
-    SESSION_ID = val;
-    sessionStorage.setItem("session_id", SESSION_ID);
-    sessionNameText.innerText = SESSION_ID;
-    hideSessionModal();
-    
-    // Clear chat and show welcome message for new session
-    chatContainer.innerHTML = "";
+function renderProfile() {
+    const name = sessionStorage.getItem("session_id");
+    SESSION_ID = name || "default";
+    sessionNameText.textContent = name || "Start session";
+    sessionBadge.title = name ? "Manage session" : "Start session";
+    sessionBadge.setAttribute("aria-label", name ? "Manage session for " + name : "Start session");
+    const initial = document.getElementById("initial");
+    if (name) initial.textContent = firstInitial(name);
+    else initial.innerHTML = '<svg><use href="#profile"/></svg>';
+    document.getElementById("greeting").textContent = name ? "Hello, " + name + "!" : "Your pharmacy assistant";
     welcomeMessage();
 }
 
-sessionSubmitBtn.onclick = () => {
-    submitSession();
-};
+function showSessionModal(action = null) {
+    const current = sessionStorage.getItem("session_id");
+    pendingAction = action;
+    sessionInput.value = current || "";
+    document.getElementById("sessionTitle").textContent = current ? "Manage session" : "Start a session";
+    sessionSubmitBtn.textContent = current ? "Use this session" : "Start session";
+    logoutBtn.hidden = !current;
+    sessionModal.showModal();
+    sessionInput.select();
+}
 
-sessionInput.onkeydown = (e) => {
-    if (e.key === "Enter") {
-        submitSession();
+function requireSession(action) {
+    if (sessionStorage.getItem("session_id")) return true;
+    showSessionModal(action);
+    return false;
+}
+
+document.getElementById("sessionForm").onsubmit = event => {
+    event.preventDefault();
+    const name = sessionInput.value.trim();
+    if (!name) return;
+    const current = sessionStorage.getItem("session_id");
+    const resume = pendingAction;
+    pendingAction = null;
+    sessionModal.close();
+    if (name !== current) {
+        if (socket) stopVoiceChat();
+        if (current) textInput.value = "";
+        window.dispatchEvent(new Event("pharmacy:logout"));
+        sessionStorage.setItem("session_id", name);
+        renderProfile();
     }
+    resume?.();
 };
 
-sessionBadge.onclick = () => {
-    showSessionModal();
-};
-
+sessionBadge.onclick = () => showSessionModal();
+document.getElementById("cancelSession").onclick = () => sessionModal.close();
+sessionModal.onclose = () => { pendingAction = null; };
 logoutBtn.onclick = () => {
     if (socket) stopVoiceChat();
     sessionStorage.removeItem("session_id");
     window.dispatchEvent(new Event("pharmacy:logout"));
-    SESSION_ID = "default";
-    sessionNameText.innerText = "Default";
-    chatContainer.innerHTML = "";
-    showSessionModal();
+    textInput.value = "";
+    sessionInput.value = "";
+    sessionModal.close();
+    renderProfile();
 };
 
-// Initialize the session on page load
-initSession();
+renderProfile();
+if (location.hash === "#alerts" && !sessionStorage.getItem("session_id")) showSessionModal();
