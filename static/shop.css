@@ -1,12 +1,12 @@
-dialog { border:none; margin:auto; border-radius:22px; padding:0; box-shadow:0 25px 80px #17383738 }
+dialog { background:var(--surface); border:none; margin:auto; border-radius:22px; padding:0; box-shadow:0 25px 80px #17383738 }
 dialog::backdrop { background:#09272565; backdrop-filter:blur(5px) }
 dialog h2 { font:800 21px var(--heading); letter-spacing:-.5px }
 dialog button,dialog input,dialog select {
-    border-radius:11px; border:1px solid #d4e3df; background:#fff; padding:9px 12px;
+    border-radius:11px; border:1px solid var(--edge); background:var(--surface); padding:9px 12px;
 }
 dialog button { font-size:13px; font-weight:600; color:var(--deep) }
 dialog button:hover { background:var(--mist); border-color:#9ccfc3 }
-dialog .primary,.shop-tabs button.active { background:var(--primary); color:white; border-color:transparent }
+dialog .primary,.shop-tabs button.active { background:var(--solid); color:white; border-color:transparent }
 dialog .wide { width:100%; padding:12px; font-size:14px }
 #sessionModal { width:min(404px,94vw); padding:28px; max-height:92dvh }
 #sessionModal .tile { width:48px; height:48px; margin-bottom:17px }
@@ -16,8 +16,8 @@ dialog .wide { width:100%; padding:12px; font-size:14px }
 #cancelSession { position:absolute; right:18px; top:18px; font-size:24px; padding:0 9px; border:none; color:var(--muted) }
 #logoutBtn { display:flex; margin:12px auto 0; color:var(--danger); border:none }
 #shopDialog header,.shop-row,.shop-actions,.shop-line { display:flex; align-items:center; gap:9px }
-#shopDialog input[type=file] { padding:16px; background:#f5fbfa; border:1px dashed #7ab8ac }
-#shopDialog input::file-selector-button { font:inherit; color:var(--deep); background:white; border:1px solid var(--line); padding:8px; border-radius:9px; margin-right:9px; cursor:pointer }
+#shopDialog input[type=file] { padding:16px; background:var(--mist); border:1px dashed #7ab8ac }
+#shopDialog input::file-selector-button { font:inherit; color:var(--deep); background:var(--surface); border:1px solid var(--line); padding:8px; border-radius:9px; margin-right:9px; cursor:pointer }
 #shopDialog {
     position: fixed;
     inset: 0;
@@ -28,7 +28,7 @@ dialog .wide { width:100%; padding:12px; font-size:14px }
     max-height: 88dvh;
     box-shadow: 0 28px 80px rgba(15, 23, 42, 0.28);
     color: var(--ink);
-    background: #fff;
+    background: var(--surface);
     font-size: 14px;
     padding: 0;
     overflow: hidden;
@@ -57,7 +57,7 @@ dialog .wide { width:100%; padding:12px; font-size:14px }
 #shopDialog header {
     padding: 15px 22px;
     justify-content: space-between;
-    background: #fff;
+    background: var(--surface);
     border-bottom: 1px solid var(--line);
     flex-shrink: 0;
 }
@@ -72,7 +72,7 @@ dialog .wide { width:100%; padding:12px; font-size:14px }
 #shopDialog #closeShop {
     font-size: 22px;
     padding: 2px 10px;
-    color: #52696b;
+    color: var(--copy);
     border-radius: 10px;
 }
 
@@ -80,7 +80,7 @@ dialog .wide { width:100%; padding:12px; font-size:14px }
     display: flex;
     gap: 6px;
     padding: 10px 22px;
-    background: #f6f9f9;
+    background: var(--soft);
     border-bottom: 1px solid var(--line);
     overflow-x: auto;
     flex-shrink: 0;
@@ -89,7 +89,7 @@ dialog .wide { width:100%; padding:12px; font-size:14px }
 .shop-tabs button {
     border: 1px solid transparent;
     background: transparent;
-    color: #52696b;
+    color: var(--copy);
     padding: 6px 12px;
     border-radius: 999px;
     font-size: 12.5px;
@@ -103,9 +103,9 @@ dialog .wide { width:100%; padding:12px; font-size:14px }
 }
 
 .shop-tabs button.active {
-    background: var(--primary);
+    background: var(--solid);
     color: #fff;
-    border-color: var(--primary);
+    border-color: var(--solid);
 }
 
 #shopDialog button:disabled {
@@ -132,7 +132,7 @@ dialog .wide { width:100%; padding:12px; font-size:14px }
 #shopBody p,
 #shopDialog small {
     font-size: 13px;
-    color: #52696b;
+    color: var(--copy);
     line-height: 1.55;
     display: block;
     margin: 4px 0 8px;
@@ -150,6 +150,11 @@ dialog .wide { width:100%; padding:12px; font-size:14px }
 .stock-in { background: #dcfce7; color: #166534; }
 .stock-low { background: #fef3c7; color: #92400e; }
 .stock-out { background: #fee2e2; color: #991b1b; }
+
+[data-theme=dark] .stock-in { background:var(--mint); color:var(--deep) }
+[data-theme=dark] .stock-out { background:var(--rose); color:var(--danger) }
+[data-theme=dark] .stock-low,
+[data-theme=dark] #shopDialog #feedback:not(:empty) { background:#473a26; color:#ffca79; border-color:var(--edge) }
 
 #shopDialog .shop-row {
     padding: 14px 0;
@@ -203,7 +208,7 @@ dialog .wide { width:100%; padding:12px; font-size:14px }
     height: 18px;
     vertical-align: middle;
     margin-right: 6px;
-    accent-color: var(--primary);
+    accent-color: var(--solid);
 }
 
 #shopDialog .wide {
@@ -214,19 +219,19 @@ dialog .wide { width:100%; padding:12px; font-size:14px }
 #shopDialog .notice {
     background: var(--mist);
     color: var(--deep);
-    border: 1px solid #c7e9df;
+    border: 1px solid var(--edge);
     border-radius: 12px;
     padding: 12px 14px;
     margin: 10px 0;
 }
 
 #shopDialog .danger {
-    color: #b91c1c;
+    color: var(--danger);
     border-color: #fecaca;
 }
 
 #shopDialog .danger:hover {
-    background: #fef2f2;
+    background: var(--rose);
 }
 
 #shopDialog .money {

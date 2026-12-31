@@ -43,10 +43,6 @@
         byId("unread").textContent = count || "";
         banner.hidden = !count;
         banner.textContent = count ? "You have new pharmacy alerts. View alerts →" : "";
-        if (location.hash === "#alerts" && !dialog.open) {
-            history.replaceState(null, "", location.pathname);
-            show("alerts");
-        }
     }
 
     function report(err) {
@@ -279,5 +275,11 @@
         refresh().then(()=>{if(dialog.open && panel==="alerts" && !busy)alerts();}).catch(()=>{});
     }},30000);
     window.addEventListener("focus",update);
-    update();
+    const requestedPanel = location.hash.slice(1);
+    if (["catalog", "rx", "alerts", "cart"].includes(requestedPanel)) {
+        history.replaceState(null, "", location.pathname + location.search);
+        openPanel(requestedPanel);
+    } else {
+        update();
+    }
 })();

@@ -77,7 +77,7 @@ function renderMedicines(list) {
             <td><strong>${m.id}</strong></td>
             <td><span class="text-primary fw-bold">${m.name}</span></td>
             <td>${m.generic_name}</td>
-            <td><span class="badge bg-light text-dark">${m.strength}</span></td>
+            <td><span class="badge strength">${m.strength}</span></td>
             <td>${m.manufacturer}</td>
             <td>₹${m.price.toFixed(2)}</td>
             <td>
@@ -229,8 +229,8 @@ function selectSession(threadId) {
         
         return `
             <div class="${isUser ? 'user-row' : 'assistant-row'}" style="display: flex; justify-content: ${isUser ? 'flex-end' : 'flex-start'}; margin-bottom: 10px;">
-                <div class="message ${isUser ? 'user-message' : 'assistant-message'}" style="max-width: 80%; background: ${isUser ? '#2563eb' : 'white'}; color: ${isUser ? 'white' : '#1e293b'}; padding: 12px 18px; border-radius: 16px; box-shadow: 0 4px 10px rgba(0,0,0,0.03); border: ${isUser ? 'none' : '1px solid rgba(0,0,0,0.05)'}">
-                    <h6 style="margin-bottom: 4px; font-size: 11px; font-weight: 700; text-transform: uppercase; color: ${isUser ? 'rgba(255,255,255,0.7)' : '#64748b'};">${isUser ? 'User' : 'Assistant'}</h6>
+                <div class="message ${isUser ? 'user-message' : 'assistant-message'}" style="max-width: 80%; background: ${isUser ? 'var(--solid)' : 'var(--surface)'}; color: ${isUser ? 'white' : 'var(--ink)'}; padding: 12px 18px; border-radius: 16px; box-shadow: 0 4px 10px rgba(0,0,0,0.03); border: ${isUser ? 'none' : '1px solid rgba(0,0,0,0.05)'}">
+                    <h6 style="margin-bottom: 4px; font-size: 11px; font-weight: 700; text-transform: uppercase; color: ${isUser ? 'rgba(255,255,255,0.7)' : 'var(--muted)'};">${isUser ? 'User' : 'Assistant'}</h6>
                     <p style="margin: 0; font-size: 14px; font-weight: 500; line-height: 1.5; white-space: pre-wrap;">${safeText(m.content)}</p>
                 </div>
             </div>

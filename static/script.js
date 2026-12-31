@@ -18,7 +18,14 @@ const textInput = document.getElementById("textInput");
 const sendBtn = document.getElementById("sendBtn");
 const voiceStrip = document.querySelector(".voice-strip");
 const language = document.getElementById("language");
-language.value = localStorage.getItem("pharm_language") || "auto";
+const requestedLanguage = new URLSearchParams(location.search).get("lang");
+if (requestedLanguage && Array.from(language.options).some(option => option.value === requestedLanguage)) {
+    language.value = requestedLanguage;
+    localStorage.setItem("pharm_language", requestedLanguage);
+    history.replaceState(null, "", location.pathname + location.hash);
+} else {
+    language.value = localStorage.getItem("pharm_language") || "auto";
+}
 language.onchange = async () => {
     localStorage.setItem("pharm_language", language.value);
     if (socket && socket.readyState < 2) {
@@ -649,4 +656,3 @@ logoutBtn.onclick = () => {
 };
 
 renderProfile();
-if (location.hash === "#alerts" && !sessionStorage.getItem("session_id")) showSessionModal();

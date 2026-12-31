@@ -1,214 +1,63 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin Login — PharmAssist</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#f4f8f8">
+    <script src="/static/theme.js?v=1"></script>
+    <title>Staff sign in · PharmAssist</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap">
+    <link rel="stylesheet" href="/static/theme.css?v=1">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
     <style>
-        :root {
-            --bg: #07111e;
-            --card: rgba(13, 24, 41, 0.88);
-            --border: rgba(148, 163, 184, 0.16);
-            --primary: #2563eb;
-            --accent: #14b8a6;
-            --text: #f1f5f9;
-            --muted: #94a3b8;
-        }
-
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-
-        body {
-            font-family: 'Plus Jakarta Sans', sans-serif;
-            background: var(--bg);
-            color: var(--text);
-            min-height: 100dvh;
-            display: grid;
-            place-items: center;
-            padding: 20px;
-            background-image:
-                radial-gradient(circle at 20% 15%, rgba(20, 184, 166, 0.18), transparent 40%),
-                radial-gradient(circle at 80% 85%, rgba(37, 99, 235, 0.2), transparent 40%);
-        }
-
-        .login-card {
-            width: 100%;
-            max-width: 410px;
-            background: var(--card);
-            border: 1px solid var(--border);
-            border-radius: 22px;
-            padding: 36px 32px;
-            backdrop-filter: blur(18px);
-            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
-            text-align: center;
-        }
-
-        .brand {
-            display: inline-flex;
-            align-items: center;
-            gap: 10px;
-            text-decoration: none;
-            color: var(--text);
-            margin-bottom: 22px;
-        }
-
-        .brand-mark {
-            width: 40px;
-            height: 40px;
-            border-radius: 12px;
-            background: linear-gradient(135deg, var(--accent), var(--primary));
-            display: grid;
-            place-items: center;
-            font-size: 20px;
-            color: #fff;
-        }
-
-        .brand span {
-            font-family: 'Outfit', sans-serif;
-            font-size: 22px;
-            font-weight: 700;
-        }
-
-        h2 {
-            font-family: 'Outfit', sans-serif;
-            font-size: 21px;
-            margin-bottom: 6px;
-        }
-
-        .subtitle {
-            color: var(--muted);
-            font-size: 13.5px;
-            margin-bottom: 24px;
-        }
-
-        .alert-danger {
-            display: none;
-            align-items: center;
-            gap: 10px;
-            background: rgba(239, 68, 68, 0.12);
-            border: 1px solid rgba(239, 68, 68, 0.3);
-            color: #fca5a5;
-            padding: 11px 13px;
-            border-radius: 12px;
-            font-size: 13px;
-            margin-bottom: 18px;
-            text-align: left;
-        }
-
-        .form-group {
-            margin-bottom: 16px;
-            text-align: left;
-        }
-
-        .form-label {
-            display: block;
-            font-size: 12.5px;
-            font-weight: 600;
-            color: var(--muted);
-            margin-bottom: 6px;
-        }
-
-        .input-wrapper {
-            position: relative;
-        }
-
-        .input-wrapper > i.field-icon {
-            position: absolute;
-            left: 14px;
-            top: 50%;
-            transform: translateY(-50%);
-            color: var(--muted);
-            font-size: 15px;
-        }
-
-        .form-input {
-            width: 100%;
-            padding: 12px 42px;
-            background: rgba(7, 17, 30, 0.72);
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            color: var(--text);
-            font-family: inherit;
-            font-size: 14px;
-            outline: none;
-            transition: border-color 0.2s ease, box-shadow 0.2s ease;
-        }
-
-        .form-input:focus {
-            border-color: var(--accent);
-            box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.18);
-        }
-
-        .toggle-pw {
-            position: absolute;
-            right: 10px;
-            top: 50%;
-            transform: translateY(-50%);
-            background: transparent;
-            border: none;
-            color: var(--muted);
-            cursor: pointer;
-            padding: 4px 6px;
-            font-size: 15px;
-        }
-
-        .toggle-pw:hover { color: var(--text); }
-
-        .btn-submit {
-            width: 100%;
-            margin-top: 6px;
-            padding: 13px;
-            background: linear-gradient(135deg, var(--accent), var(--primary));
-            color: #fff;
-            border: none;
-            border-radius: 12px;
-            font-family: 'Outfit', sans-serif;
-            font-size: 15px;
-            font-weight: 700;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            box-shadow: 0 10px 24px rgba(37, 99, 235, 0.28);
-            transition: transform 0.2s ease, box-shadow 0.2s ease;
-        }
-
-        .btn-submit:hover:not(:disabled) {
-            transform: translateY(-2px);
-            box-shadow: 0 14px 28px rgba(20, 184, 166, 0.32);
-        }
-
-        .btn-submit:disabled {
-            opacity: 0.6;
-            cursor: not-allowed;
-        }
-
-        .back-link {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            margin-top: 22px;
-            color: var(--muted);
-            text-decoration: none;
-            font-size: 13px;
-        }
-
-        .back-link:hover { color: var(--text); }
+        * { box-sizing:border-box }
+        body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 var(--body) }
+        main { min-height:calc(100dvh - 75px); display:grid; place-items:center; padding:28px 14px;
+            background:radial-gradient(ellipse at top,var(--mint),transparent 70%) }
+        .login-card { width:min(100%,418px); border:1px solid var(--line); background:var(--surface);
+            padding:clamp(22px,5vw,38px); border-radius:25px; box-shadow:0 15px 50px #063b3210 }
+        .tile { font-size:22px }
+        h1 { margin:16px 0 6px; font:800 29px var(--heading); letter-spacing:-1px }
+        .subtitle,.back-link { font-size:14px; color:var(--muted) }
+        .subtitle { margin:0 0 24px }
+        .alert-danger { display:none; align-items:center; gap:10px; padding:12px; border-radius:12px;
+            margin:16px 0; background:var(--rose); color:var(--danger); overflow-wrap:anywhere }
+        .form-label { font-weight:700; font-size:14px }
+        .input-wrapper { position:relative; margin:6px 0 18px; display:flex; align-items:center }
+        .form-input { font:inherit; font-size:16px; background:var(--bg); color:var(--ink); width:100%;
+            border:1px solid var(--edge); border-radius:12px; padding:12px 42px }
+        .field-icon,.toggle-pw { position:absolute; color:var(--muted) }
+        .field-icon { left:15px; pointer-events:none }
+        button { background:none; border:none; font:inherit; cursor:pointer }
+        .toggle-pw { right:0; width:44px; height:44px }
+        .btn-submit { width:100%; background:var(--solid); color:white; border-radius:12px;
+            padding:13px; font-weight:700; margin-top:5px }
+        .btn-submit i { margin-left:6px }
+        .btn-submit:hover { background:var(--hover) }
+        .btn-submit:disabled { opacity:.65; cursor:wait }
+        .back-link { display:block; text-align:center; margin-top:20px; text-decoration:none }
+        .back-link:hover,.toggle-pw:hover { color:var(--primary) }
     </style>
 </head>
 <body>
-    <div class="login-card">
-        <a href="/" class="brand">
-            <div class="brand-mark"><i class="bi bi-capsule-pill"></i></div>
-            <span>PharmAssist</span>
+    <header class="topbar">
+        <div class="topbar-inner">
+            <a href="/" class="brand" aria-label="PharmAssist home">
+            <svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><path fill="currentColor" d="M13 6a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v7h7a5 5 0 0 1 5 5v4a5 5 0 0 1-5 5h-7v7a5 5 0 0 1-5 5h-4a5 5 0 0 1-5-5v-7H6a5 5 0 0 1-5-5v-4a5 5 0 0 1 5-5h7z"/><path fill="white" d="M20 9q1 10 11 11-10 1-11 11-1-10-11-11Q19 19 20 9"/></svg>
+            <span>Pharm<span>Assist</span></span>
         </a>
+            <theme-switch></theme-switch>
+        </div>
+    </header>
+    <main>
+    <div class="login-card">
+        <span class="tile"><i class="bi bi-shield-check"></i></span>
+        <h1>Staff sign in</h1>
+        <p class="subtitle">Manage inventory, reservations and prescription reviews.</p>
 
-        <h2>Staff Sign In</h2>
-        <p class="subtitle">Access inventory, reservations, and prescription reviews</p>
-
-        <div class="alert-danger" id="errorMsg">
+        <div class="alert-danger" id="errorMsg" role="alert">
             <i class="bi bi-exclamation-triangle-fill"></i>
             <span id="errorText">Invalid username or password.</span>
         </div>
@@ -234,14 +83,15 @@
             </div>
 
             <button type="submit" class="btn-submit" id="submitBtn">
-                <span>Sign In</span>
+                <span>Sign in</span>
                 <i class="bi bi-arrow-right"></i>
             </button>
         </form>
 
-        <a href="/" class="back-link"><i class="bi bi-arrow-left"></i> Back to Homepage</a>
+        <a href="/" class="back-link"><i class="bi bi-arrow-left"></i> Back to home</a>
     </div>
 
+    </main>
     <script>
         const loginForm = document.getElementById('loginForm');
         const submitBtn = document.getElementById('submitBtn');
@@ -253,6 +103,7 @@
         togglePw.addEventListener('click', () => {
             const show = pwInput.type === 'password';
             pwInput.type = show ? 'text' : 'password';
+            togglePw.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
             togglePw.innerHTML = show ? '<i class="bi bi-eye-slash"></i>' : '<i class="bi bi-eye"></i>';
         });
 
@@ -283,7 +134,7 @@
                 errorMsg.style.display = 'flex';
             } finally {
                 submitBtn.disabled = false;
-                submitBtn.querySelector('span').innerText = 'Sign In';
+                submitBtn.querySelector('span').innerText = 'Sign in';
             }
         });
     </script>

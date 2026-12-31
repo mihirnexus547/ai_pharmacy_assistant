@@ -1,0 +1,107 @@
+* { box-sizing:border-box }
+body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 var(--body) }
+h1,h2,h3,p { margin:0 }
+a { text-decoration:none; color:inherit }
+a:hover,summary:hover { color:var(--primary) }
+.sprite { display:none }
+svg:not(.mark,.sprite) { width:20px; height:20px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round }
+nav,.actions,.kicker,.cta,.languages span,.speech,footer { display:flex; align-items:center }
+.topbar nav { gap:32px; font-weight:600; font-size:14px }
+.actions { gap:14px }
+.cta { background:var(--solid); color:white; justify-content:center; gap:10px; border-radius:13px; font-weight:700; padding:14px 21px; line-height:1.4; transition:transform .18s,background .18s }
+.cta:hover { background:var(--hover); color:white; transform:translateY(-2px) }
+.secondary { background:var(--surface); color:var(--deep); border:1px solid var(--edge) }
+.secondary:hover { background:var(--mist); color:var(--deep) }
+.topbar .cta { padding:11px 16px; font-size:14px; border-radius:11px }
+.topbar .cta svg { width:16px; height:16px }
+main,footer { width:min(1120px,92%); margin:auto }
+.welcome { position:relative; isolation:isolate; overflow:hidden; background:var(--hero); border-radius:30px; margin-top:32px; box-shadow:inset 0 0 0 1px #0d7b6110 }
+.welcome::before { content:""; position:absolute; inset:0; z-index:-2; background:radial-gradient(ellipse at bottom right,#39c1b655,transparent 58%),radial-gradient(circle,#fff9 1.2px,transparent 1.6px) right 20px top 20px/19px 19px; mask-image:linear-gradient(90deg,transparent 43%,#0008) }
+.welcome-copy { padding:clamp(36px,4vw,54px) 0 clamp(36px,4vw,54px) 5%; width:56% }
+.kicker { gap:9px; color:var(--deep); font-weight:700 }
+h1,h2,h3 { font:800 1em/1.2 var(--heading); letter-spacing:-.038em }
+h1 { font-size:clamp(42px,4.95vw,61px); line-height:1.11; letter-spacing:-.055em; margin:16px 0 24px }
+h1 em { position:relative; color:var(--primary); font-style:normal }
+h1 em svg { position:absolute; width:100%!important; height:12px!important; bottom:-9px; left:0 }
+.welcome p { max-width:440px; font-size:clamp(16px,1.5vw,18px); color:var(--copy); margin-bottom:28px }
+.art { width:55%; position:absolute; bottom:0; right:-3.5%; z-index:-1 }
+.art img { width:100%; display:block }
+.speech { position:absolute; top:-4%; left:15%; transform:rotate(-7deg); gap:9px; background:var(--surface); border-radius:20px 20px 4px 20px; color:var(--deep); box-shadow:0 7px 20px #10534914; font-weight:700; font-size:16px; padding:12px 20px }
+.languages { justify-content:center; gap:12px; padding:23px 0; border-bottom:1px solid var(--line); font-size:14px; font-weight:600 }
+.languages span { gap:8px; margin-right:5px; color:var(--muted) }
+.languages a { border:1px solid var(--edge); background:var(--surface); border-radius:24px; padding:6px 17px; line-height:22px }
+.languages a:hover { background:var(--mist); border-color:var(--primary) }
+section[id] { padding-top:35px }
+h2 { font-size:clamp(24px,2.5vw,30px); margin-bottom:20px }
+.services,ol { display:grid; gap:16px; grid-template-columns:repeat(4,1fr) }
+.services a { position:relative; padding:22px; background:var(--surface); border:1px solid var(--line); border-radius:20px; box-shadow:0 3px 10px #10322c04; transition:transform .18s,box-shadow .18s }
+.services a:hover { transform:translateY(-3px); box-shadow:0 5px 18px #163b3210; border-color:var(--primary) }
+.services .corner { position:absolute; top:27px; right:22px; color:var(--muted); width:17px; height:17px }
+.services a:hover .corner { color:var(--primary) }
+h3 { margin:17px 0 8px; font-size:18px; letter-spacing:-.03em }
+main p,footer { font-size:14px; color:var(--muted) }
+#how { margin:40px 0 28px; padding:34px; background:var(--mist); border:1px solid var(--line); border-radius:22px }
+ol { grid-template-columns:repeat(3,1fr); list-style:none; padding:0; gap:36px; margin:24px 0 0; counter-reset:steps }
+li { counter-increment:steps }
+li::before { content:counter(steps); background:var(--mint); color:var(--deep); font-weight:800; border-radius:50%; float:left; margin-right:10px; width:30px; text-align:center; line-height:30px }
+li h3 { line-height:30px; margin-top:0 }
+details { margin:20px 0 30px; color:var(--copy); overflow-wrap:anywhere }
+summary { cursor:pointer; font-weight:600 }
+details p { margin-top:12px }
+footer { border-top:1px solid var(--line); padding:24px 0; gap:22px }
+footer span { margin-right:auto }
+@media(max-width:965px) {
+    .topbar nav { gap:18px }
+    .welcome-copy { width:59%; padding-left:4% }
+    .welcome .cta { padding:12px 14px; font-size:14px; gap:7px }
+    .art { width:54%; right:-5% }
+    .speech { left:23%; top:-20% }
+    .services { grid-template-columns:repeat(2,1fr) }
+    .topbar nav a:not(:last-child) { display:none }
+    .topbar nav { margin-left:auto; margin-right:22px }
+    .languages { gap:8px }
+    .languages a { padding-inline:12px }
+    ol { grid-template-columns:1fr; gap:20px }
+}
+@media(max-width:760px) {
+    .welcome-copy { padding:30px 0 30px 4% }
+    .welcome .actions { flex-wrap:wrap; gap:8px }
+    .welcome h1 { font-size:5.5vw }
+    .welcome p { max-width:95% }
+    .languages span,.topbar nav { display:none }
+    .welcome .cta { padding:12px; font-size:13px }
+    .welcome .secondary svg { display:none }
+}
+@media(max-width:650px) {
+    main,footer { width:calc(100% - 28px) }
+    .topbar .actions { gap:8px }
+    .topbar .cta { font-size:12px; padding:10px; gap:4px }
+    .topbar .cta svg { display:none }
+    .welcome { margin-top:16px; border-radius:22px }
+    .welcome-copy { width:100%; text-align:center; padding:28px 12px 0 }
+    .kicker,.welcome .actions { justify-content:center }
+    .kicker { font-size:13px }
+    .welcome h1 { font-size:clamp(30px,8.8vw,46px); margin:12px 0 18px }
+    .welcome p { margin:0 auto 20px; max-width:355px; font-size:15px }
+    .welcome .cta { padding:12px 14px }
+    .art { position:relative; width:min(98%,380px); right:auto; margin:20px auto 0 }
+    .speech { font-size:12px; padding:7px 12px; top:7%; left:8%; gap:5px }
+    .speech svg { width:15px; height:15px }
+    .languages { gap:6px; padding:16px 0; flex-wrap:wrap; font-size:12px }
+    .languages a { padding:4px 9px }
+    section[id] { padding-top:24px }
+    h2 { margin-bottom:14px }
+    .services { gap:10px }
+    .services a { padding:14px; border-radius:16px }
+    .services .corner { top:19px; right:14px }
+    h3 { font-size:16px; margin-top:14px; line-height:1.3 }
+    main p { font-size:13px }
+    #how { padding:20px; margin:24px 0 }
+    footer { gap:10px; font-size:12px; flex-wrap:wrap }
+}
+@media(max-width:370px) {
+    .topbar .cta { padding:10px 8px; font-size:11px }
+    .welcome .cta { padding:11px 9px; font-size:12px }
+    .welcome .cta svg { display:none }
+    .languages a { padding-inline:6px }
+}

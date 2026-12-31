@@ -4,12 +4,14 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#f4f8f8">
+    <script src="/static/theme.js?v=1"></script>
     <title>PharmAssist · Pharmacy assistant</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap">
-    <link rel="stylesheet" href="/static/styles.css?v=8">
-    <link rel="stylesheet" href="/static/shop.css?v=5">
+    <link rel="stylesheet" href="/static/theme.css?v=1">
+    <link rel="stylesheet" href="/static/styles.css?v=9">
+    <link rel="stylesheet" href="/static/shop.css?v=6">
 </head>
 <body>
 <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -38,6 +40,7 @@
             <span>Pharm<span>Assist</span></span>
         </a>
         <div class="account">
+            <theme-switch></theme-switch>
             <label class="language">
                 <svg><use href="#globe"/></svg>
                 <select id="language" aria-label="Voice and text language">
@@ -120,7 +123,7 @@
     </form>
     <button id="logoutBtn" hidden>Log out</button>
 </dialog>
-<script src="/static/script.js?v=9"></script>
-<script src="/static/shop.js?v=6"></script>
+<script src="/static/script.js?v=10"></script>
+<script src="/static/shop.js?v=7"></script>
 </body>
 </html>

@@ -1,10 +1,7 @@
 :root {
-    --ink:#132f33; --muted:#62757b; --primary:#007d6b; --deep:#006659;
-    --success:#18ae79; --danger:#bc413e; --line:#e0e9e8; --mist:#edf9f5;
-    --heading:"Manrope","DM Sans",Arial,sans-serif;
     --page:1040px; --gap:clamp(14px,2.35vh,24px);
     font: 15px/1.5 "DM Sans",Arial,sans-serif;
-    color:var(--ink); background:#f5f8f8; accent-color:var(--primary);
+    color:var(--ink); background:var(--bg); accent-color:var(--primary);
 }
 * { box-sizing:border-box }
 [hidden],.sprite { display:none!important }
@@ -17,56 +14,47 @@ button:disabled { opacity:.5; cursor:default }
 button:active:not(:disabled) { transform:scale(.98) }
 button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible { outline:3px solid #19b79975; outline-offset:3px }
 svg:not(.mark):not(.sprite) { width:20px; height:20px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round }
-.topbar { background:white; border-bottom:1px solid var(--line) }
-.topbar-inner,.brand,.account,.language,.chat-bar,.chat-title,.status-badge,.eyebrow,.composer,footer,.voice-strip { display:flex; align-items:center }
-.topbar-inner { min-height:74px; width:min(1120px,92%); margin:auto; justify-content:space-between }
-.brand { color:var(--ink); font:800 24px var(--heading); letter-spacing:-1px; gap:10px; text-decoration:none }
-.brand span span,.mark { color:var(--primary) }
-.mark { width:37px; height:37px }
+.account,.language,.chat-bar,.chat-title,.status-badge,.eyebrow,.composer,footer,.voice-strip { display:flex; align-items:center }
 .account { gap:22px; font-size:14px; font-weight:600 }
 .language { position:relative; gap:8px; border-radius:12px }
 .language select { appearance:none; background:none; border:0; padding:10px 21px 10px 27px; font-size:14px; font-weight:600; field-sizing:content; max-width:144px }
+.language option { color:var(--ink); background:var(--surface) }
 .language svg { position:absolute; pointer-events:none }
 .language svg:last-child { right:0 }
 .account .chevron { width:15px!important; height:15px!important }
-.cart { border:1px solid #cce3dc; color:var(--deep); border-radius:12px; padding:9px 14px; background:#fafdfc }
-.cart b,#unread { min-width:21px; padding:2px 5px; border-radius:100px; color:white; background:var(--primary); font-size:12px; line-height:17px }
+.cart { border:1px solid var(--edge); color:var(--deep); border-radius:12px; padding:9px 14px; background:var(--surface) }
+.cart b,#unread { min-width:21px; padding:2px 5px; border-radius:100px; color:white; background:var(--solid); font-size:12px; line-height:17px }
 .cart:hover,#startBtn:hover,.language:hover { background:var(--mist) }
 #sessionBadge { border-left:1px solid var(--line); padding-left:22px; gap:9px }
-#initial,.avatar,.tile { display:grid; place-items:center; flex:none; border-radius:50%; background:#d9f3ea; color:var(--deep) }
+#initial,.avatar { display:grid; place-items:center; flex:none; border-radius:50%; background:var(--mint); color:var(--deep) }
 #initial { width:38px; height:38px; font-weight:700; font-size:16px }
 #sessionNameText { max-width:110px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 main { display:flex; flex:1; flex-direction:column; width:min(var(--page),92%); margin:auto; padding:clamp(20px,3.6vh,40px) 0 0; gap:var(--gap) }
-.hero { position:relative; isolation:isolate; overflow:hidden; display:flex; align-items:center; min-height:clamp(183px,24vh,252px); border-radius:25px; background:linear-gradient(110deg,#e5f8ef,#d9f6ee 55%,#a1e5d9 100%); box-shadow:inset 0 0 0 1px #0d7b6110 }
+.hero { position:relative; isolation:isolate; overflow:hidden; display:flex; align-items:center; min-height:clamp(183px,24vh,252px); border-radius:25px; background:var(--hero); box-shadow:inset 0 0 0 1px #0d7b6110 }
 .hero::after { content:""; position:absolute; inset:0; z-index:-2; background:radial-gradient(ellipse at bottom right,#39c1b655,transparent 52%),radial-gradient(circle,#fff9 1.1px,transparent 1.5px) right 20px top 20px/16px 16px; mask-image:linear-gradient(90deg,transparent 50%,#0008) }
 .hero img { position:absolute; height:100%; width:43%; right:0; bottom:0; object-fit:contain; object-position:50% 100%; z-index:-1 }
 .intro { padding:28px 4.2%; max-width:68% }
 .eyebrow { gap:7px; color:var(--deep); font-weight:700; font-size:14px }
 .eyebrow span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:100% }
-h1 { margin:10px 0 15px; font:800 clamp(30px,3.55vw,43px)/1.22 var(--heading); letter-spacing:-.045em; color:#102f31 }
+h1 { margin:10px 0 15px; font:800 clamp(30px,3.55vw,43px)/1.22 var(--heading); letter-spacing:-.045em; color:var(--ink) }
 h1 em { font-style:normal; position:relative; color:var(--primary); white-space:nowrap }
 h1 em svg { position:absolute; bottom:-5px; left:0; width:100%!important; height:9px!important }
-.intro p { font-size:clamp(14px,1.36vw,16px); color:#42615f }
+.intro p { font-size:clamp(14px,1.36vw,16px); color:var(--copy) }
 .hours-short { display:none }
 .shortcuts { display:grid; grid-template-columns:repeat(4,1fr); gap:15px }
-.shortcuts button,.conversation { background:white; border:1px solid var(--line); box-shadow:0 2px 3px #0d493805,0 6px 18px #0d493804 }
+.shortcuts button,.conversation { background:var(--surface); border:1px solid var(--line); box-shadow:0 2px 3px #0d493805,0 6px 18px #0d493804 }
 .shortcuts button { justify-content:flex-start; text-align:left; border-radius:17px; padding:clamp(14px,2vh,22px) 17px; gap:13px; line-height:1.35; font-size:15px; font-weight:700; letter-spacing:-.025em }
 .shortcuts button:hover { transform:translateY(-2px); box-shadow:0 5px 18px #163b3210; border-color:#bddbd4 }
 .shortcuts small { display:block; font-size:13px; color:var(--muted); font-weight:400; margin-top:3px; letter-spacing:0 }
-.tile { width:45px; height:45px; border-radius:14px; background:#e1f7ef; color:#00856c; position:relative }
-.tile svg { width:23px!important; height:23px!important }
-.violet { background:#f1ebff; color:#7b54cb }
-.amber { background:#fff2db; color:#c77812 }
-.blue { background:#e8f1ff; color:#427bd8 }
 .shortcuts button>svg { margin-left:auto; color:#8fa19f; width:15px!important }
 #unread { position:absolute; top:-6px; right:-6px }
 #unread:empty { display:none }
-#alertBanner { color:var(--deep); background:#daf5eb; padding:9px; border-radius:12px }
+#alertBanner { color:var(--deep); background:var(--mint); padding:9px; border-radius:12px }
 .conversation { border-radius:22px; display:flex; flex-direction:column; flex:1; min-height:322px; overflow:hidden; box-shadow:0 5px 26px #1e4f4c08,0 1px 3px #1e4f4c05 }
-.chat-bar { border-bottom:1px solid #eaf0ef; gap:16px; padding:14px 26px; min-height:63px }
+.chat-bar { border-bottom:1px solid var(--line); gap:16px; padding:14px 26px; min-height:63px }
 .chat-title { gap:9px; font:800 17px var(--heading); letter-spacing:-.5px }
 .chat-title svg { color:var(--primary) }
-.status-badge { font-size:12px; font-weight:600; background:#ebf9f2; color:#107356; padding:4px 10px; gap:6px; border-radius:20px }
+.status-badge { font-size:12px; font-weight:600; background:var(--mist); color:var(--deep); padding:4px 10px; gap:6px; border-radius:20px }
 .dot { width:7px; height:7px; background:var(--success); border-radius:50% }
 #clearBtn,.msg-copy-btn,.attach { color:var(--muted) }
 #clearBtn { font-size:13px; padding:6px 0 6px 10px; margin-left:auto; font-weight:500 }
@@ -79,15 +67,15 @@ h1 em svg { position:absolute; bottom:-5px; left:0; width:100%!important; height
 .assistant-avatar { background:#d4f4eb url("/static/pharm-bot.svg") 50% 34% / 175% auto no-repeat }
 .assistant-row>div:last-child,.user-row>div:first-child { min-width:0; max-width:min(80%,710px) }
 .message-head { display:flex; align-items:center; gap:10px; margin-bottom:6px; font-size:13px; font-weight:700 }
-.time { font-size:11.5px; color:#738387; font-weight:400 }
-.msg-copy-btn { padding:4px; border-radius:5px; color:#829694 }
+.time { font-size:11.5px; color:var(--muted); font-weight:400 }
+.msg-copy-btn { padding:4px; border-radius:5px; color:var(--muted) }
 .msg-copy-btn svg { width:14px; height:14px }
 .msg-copy-btn:hover,.attach:hover { color:var(--primary); background:var(--mist) }
-.message { border-radius:4px 17px 17px; padding:13px 17px; background:#f1f6f6; color:#263f43; font-size:15px; line-height:1.62; overflow-wrap:anywhere; white-space:pre-wrap; width:fit-content }
+.message { border-radius:4px 17px 17px; padding:13px 17px; background:var(--soft); color:var(--ink); font-size:15px; line-height:1.62; overflow-wrap:anywhere; white-space:pre-wrap; width:fit-content }
 .user-row,.user-row .message-head { justify-content:flex-end }
-.user-message { border-radius:17px 4px 17px 17px; background:var(--primary); color:white; margin-left:auto }
-.chat-review { margin-top:10px; display:block; background:white; border:1px solid #b5d8ce; color:var(--deep); border-radius:10px; padding:6px 12px; font-size:14px }
-.chat-review:hover { background:#daf6e9 }
+.user-message { border-radius:17px 4px 17px 17px; background:var(--solid); color:white; margin-left:auto }
+.chat-review { margin-top:10px; display:block; background:var(--surface); border:1px solid var(--edge); color:var(--deep); border-radius:10px; padding:6px 12px; font-size:14px }
+.chat-review:hover { background:var(--mint) }
 #thinkingIndicator { display:none; gap:4px; margin:2px 0 12px 80px }
 #thinkingIndicator.show { display:flex }
 #thinkingIndicator i { width:6px; height:6px; border-radius:50%; background:#20a88c; animation:pulse .9s ease-in-out infinite alternate }
@@ -96,23 +84,23 @@ h1 em svg { position:absolute; bottom:-5px; left:0; width:100%!important; height
 @keyframes pulse { to {transform:translateY(-5px); opacity:.35} }
 .composer-dock { padding:8px 24px 22px }
 .suggestions { display:flex; gap:8px; overflow:auto; scrollbar-width:none; padding:3px 2px 13px }
-.suggestions button { flex:none; border:1px solid #d6e5e1; color:#3a6360; font-size:13px; font-weight:500; border-radius:999px; padding:7px 13px }
-.suggestions button:hover { color:var(--primary); border-color:#98d5c8; background:#f3fbf9 }
-.composer { padding:9px 10px; border-radius:17px; border:1px solid #d5e1e0; box-shadow:0 2px 6px #253a3510; gap:10px; background:white }
+.suggestions button { flex:none; border:1px solid var(--edge); color:var(--copy); font-size:13px; font-weight:500; border-radius:999px; padding:7px 13px }
+.suggestions button:hover { color:var(--primary); border-color:#98d5c8; background:var(--mist) }
+.composer { padding:9px 10px; border-radius:17px; border:1px solid var(--edge); box-shadow:0 2px 6px #253a3510; gap:10px; background:var(--surface) }
 .composer:focus-within { box-shadow:0 0 0 3px #13a78e17; border-color:#4ebba9 }
 #textInput { flex:1; width:0; min-width:0; border:none; outline:none; background:none; font-size:16px; padding:7px 0 }
-input::placeholder { color:#74858c; opacity:1 }
+input::placeholder { color:var(--muted); opacity:1 }
 .composer button { height:44px; flex:none; border-radius:12px }
 .attach { width:40px }
 .attach svg { width:22px; height:22px }
-#startBtn,#stopBtn { background:#e7f6f2; color:var(--deep); padding:0 15px; font-size:14px }
-#startBtn:hover { background:#d5eee7 }
-#stopBtn { background:#feebea; color:var(--danger) }
+#startBtn,#stopBtn { background:var(--mist); color:var(--deep); padding:0 15px; font-size:14px }
+#startBtn:hover { background:var(--mint) }
+#stopBtn { background:var(--rose); color:var(--danger) }
 #stopBtn i { width:13px; height:13px; background:currentColor; border-radius:3px }
 #startBtn:disabled,#stopBtn:disabled { display:none }
-#sendBtn { width:46px; background:var(--primary); color:white }
+#sendBtn { width:46px; background:var(--solid); color:white }
 #sendBtn svg { width:23px; height:23px }
-#sendBtn:hover,.primary:hover { background:var(--deep) }
+#sendBtn:hover,.primary:hover { background:var(--hover) }
 .voice-strip { gap:10px; min-height:36px; color:var(--primary); font-size:14px; margin-bottom:6px }
 #waveform { display:flex; gap:3px; align-items:center }
 #waveform span { height:6px; width:3px; border-radius:3px; background:currentColor }
@@ -171,9 +159,6 @@ body.in-chat #chatContainer { min-height:0 }
 @media(max-width:650px) {
     :root { --gap:12px }
     main,body.in-chat main { width:calc(100% - 28px); padding-top:14px }
-    .topbar-inner { width:calc(100% - 28px); min-height:62px }
-    .brand { gap:6px; font-size:19px; letter-spacing:-.8px }
-    .mark { width:29px; height:29px }
     .account { gap:10px }
     #sessionBadge { padding:0; border:none }
     #sessionBadge .chevron,.cart span,.language .chevron { display:none }
@@ -229,12 +214,13 @@ body.in-chat #chatContainer { min-height:0 }
     .hero img { width:62%; right:-8% }
     .intro { max-width:56% }
 }
-@media(max-width:360px) {
-    .brand { font-size:16px }
-    .mark { width:24px }
+@media(max-width:410px) {
     .language select { width:27px; color:transparent; font-size:12px }
     .language option { color:var(--ink) }
     .language svg:first-child { display:block; left:5px }
+}
+@media(max-width:360px) {
+    .account { gap:5px }
     .topbar-inner { width:calc(100% - 20px) }
     main,body.in-chat main { width:calc(100% - 20px) }
     .chat-title { font-size:14px }
@@ -252,7 +238,6 @@ body.in-chat #chatContainer { min-height:0 }
     .composer .attach { width:25px }
     #sendBtn,#startBtn,#stopBtn { width:35px }
     .composer-dock { padding-inline:7px }
-    .brand { gap:4px }
     .shortcuts button { font-size:10px }
     .intro { padding:14px 11px; max-width:59% }
     .eyebrow { font-size:10px }
