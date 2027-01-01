@@ -65,7 +65,7 @@ updatePlaceholder();
 // Dynamic WebSocket URL
 function getWebSocketUrl() {
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    return `${protocol}//${window.location.host}/ws/audio?session_id=${encodeURIComponent(SESSION_ID)}&language=${language.value}`;
+    return `${protocol}//${window.location.host}/ws/audio?language=${language.value}`;
 }
 
 
@@ -107,8 +107,8 @@ function setConnection(text, colorClass) {
     
     connectionStatus.innerHTML = `
         <span class="dot" style="background-color: ${dotColor}"></span>
-        ${text}
     `;
+    connectionStatus.append(document.createTextNode(text));
 }
 
 /* ============================================================
@@ -154,6 +154,13 @@ function addAssistantMessage(text) {
         review.textContent = (labels[language.value] || ["Review cart", "Browse medicines"])[cart ? 0 : 1];
         review.onclick = () => document.querySelector(cart ? '[data-panel="cart"]' : '[data-panel="catalog"]').click();
         wrapper.querySelector(".assistant-message").appendChild(review);
+    }
+    if (/pharmacist chat/i.test(text)) {
+        const help = document.createElement("button");
+        help.className="chat-review";
+        help.textContent="Open pharmacist chat";
+        help.onclick=()=>document.getElementById("helpDesk").click();
+        wrapper.querySelector(".assistant-message").append(help);
     }
     const copyBtn = wrapper.querySelector(".msg-copy-btn");
     copyBtn.onclick = async () => {
@@ -208,7 +215,14 @@ function welcomeMessage() {
 /* ============================================================
     CLEAR CHAT
 ============================================================ */
-const clearAction = () => {
+const clearAction = async () => {
+    if (sessionStorage.getItem("session_id")) {
+        if (!confirm("Delete assistant conversation memory from this account? Your orders and pharmacist messages will remain.")) return;
+        if(socket)stopVoiceChat();
+        try {
+            if(!(await fetch("/api/account/memory",{method:"DELETE"})).ok)throw new Error();
+        } catch {return alert("Unable to delete chat history. Try signing in again.");}
+    }
     welcomeMessage();
 };
 
@@ -521,33 +535,60 @@ async function sendTextMessage(messageText) {
 
     // Show Thinking indicator
     showThinking();
-
+    let draft;
     try {
-        const response = await fetch("/chat", {
+        const response = await fetch("/chat/stream", {
             method: "POST",
             headers: {
                 "Content-Type": "application/json"
             },
             body: JSON.stringify({
-                session_id: SESSION_ID,
                 language: language.value,
                 message: messageText
             })
         });
 
+        if(response.status===401){sessionStorage.removeItem("session_id");location.reload();return;}
         if (!response.ok) {
             throw new Error(`Server returned code ${response.status}`);
         }
 
-        const data = await response.json();
-        
-        // Hide Thinking indicator and render Assistant bubble
+        const reader=response.body.pipeThrough(new TextDecoderStream()).getReader();
+        let pending="",partial="",final=null;
+        while(true){
+            const {done,value}=await reader.read();
+            if(done)break;
+            if(SESSION_ID!==senderProfile){await reader.cancel();return;}
+            pending+=value;
+            const frames=pending.split("\n");
+            pending=frames.pop();
+            for(const frame of frames){
+                if(!frame.trim())continue;
+                const event=JSON.parse(frame);
+                if(event.reset){draft?.remove();partial="";continue;}
+                if(event.delta){
+                    if(!partial){
+                        thinkingIndicator.classList.remove("show");
+                        addAssistantMessage("");
+                        draft=chatContainer.lastElementChild;
+                        draft.querySelector("button").hidden=true;
+                    }
+                    partial+=event.delta;
+                    draft.querySelector("p").textContent=partial;
+                    scrollBottom();
+                }
+                if(event.response!==undefined)final=event.response;
+            }
+        }
+        if(!final)throw new Error("Incomplete reply");
+        draft?.remove();
         hideThinking();
-        if (SESSION_ID !== senderProfile) return;
-        addAssistantMessage(data.response);
+        if(SESSION_ID!==senderProfile)return;
+        addAssistantMessage(final);
         window.dispatchEvent(new Event("pharmacy:refresh"));
 
     } catch (err) {
+        draft?.remove();
         console.error("Text chat error:", err);
         hideThinking();
         if (SESSION_ID === senderProfile) addAssistantMessage("I couldn’t send that message. Please try again.");
@@ -597,9 +638,9 @@ function firstInitial(name) {
 function renderProfile() {
     const name = sessionStorage.getItem("session_id");
     SESSION_ID = name || "default";
-    sessionNameText.textContent = name || "Start session";
-    sessionBadge.title = name ? "Manage session" : "Start session";
-    sessionBadge.setAttribute("aria-label", name ? "Manage session for " + name : "Start session");
+    sessionNameText.textContent = name || "Sign in";
+    sessionBadge.title = name ? "Manage session" : "Sign in";
+    sessionBadge.setAttribute("aria-label", name ? "Manage session for " + name : "Sign in");
     const initial = document.getElementById("initial");
     if (name) initial.textContent = firstInitial(name);
     else initial.innerHTML = '<svg><use href="#profile"/></svg>';
@@ -607,52 +648,74 @@ function renderProfile() {
     welcomeMessage();
 }
 
-function showSessionModal(action = null) {
-    const current = sessionStorage.getItem("session_id");
-    pendingAction = action;
-    sessionInput.value = current || "";
-    document.getElementById("sessionTitle").textContent = current ? "Manage session" : "Start a session";
-    sessionSubmitBtn.textContent = current ? "Use this session" : "Start session";
-    logoutBtn.hidden = !current;
-    sessionModal.showModal();
-    sessionInput.select();
+const accountForm=document.getElementById("sessionForm"), password=document.getElementById("accountPassword");
+const changeMode=document.getElementById("changeMode"),accountError=document.getElementById("accountError");
+let registering=false;
+function accountMode(create){
+    registering=create;
+    document.getElementById("sessionTitle").textContent=create?"Create an account":"Sign in";
+    sessionSubmitBtn.textContent=create?"Create account":"Sign in";
+    password.autocomplete=create?"new-password":"current-password";
+    changeMode.textContent=create?"Already registered? Sign in":"Create an account";
+    accountError.textContent="";
 }
-
-function requireSession(action) {
-    if (sessionStorage.getItem("session_id")) return true;
+changeMode.onclick=()=>accountMode(!registering);
+function showSessionModal(action=null){
+    const current=sessionStorage.getItem("session_id");
+    pendingAction=action;
+    accountMode(false);
+    accountForm.hidden=!!current;
+    document.getElementById("accountHint").hidden=!!current;
+    if(current)document.getElementById("sessionTitle").textContent="Signed in as "+current;
+    logoutBtn.hidden=!current;
+    password.value="";
+    if(!sessionModal.open)sessionModal.showModal();
+}
+function requireSession(action){
+    if(sessionStorage.getItem("session_id"))return true;
     showSessionModal(action);
     return false;
 }
-
-document.getElementById("sessionForm").onsubmit = event => {
-    event.preventDefault();
-    const name = sessionInput.value.trim();
-    if (!name) return;
-    const current = sessionStorage.getItem("session_id");
-    const resume = pendingAction;
-    pendingAction = null;
-    sessionModal.close();
-    if (name !== current) {
-        if (socket) stopVoiceChat();
-        if (current) textInput.value = "";
-        window.dispatchEvent(new Event("pharmacy:logout"));
-        sessionStorage.setItem("session_id", name);
+accountForm.onsubmit=async e=>{
+    e.preventDefault();
+    sessionSubmitBtn.disabled=true;
+    accountError.textContent="";
+    try{
+        const res=await fetch("/api/account/"+(registering?"register":"login"),{method:"POST",
+            headers:{"Content-Type":"application/json"},body:JSON.stringify({username:sessionInput.value.trim(),password:password.value})});
+        const data=await res.json();
+        if(!res.ok)throw new Error(typeof data.detail==="string"?data.detail:"Please check your account details.");
+        const resume=pendingAction;
+        sessionStorage.setItem("session_id",data.username);
+        password.value="";
+        sessionModal.close();
+        renderProfile();
+        accountChannel?.postMessage("changed");
+        resume?.();
+    }catch(err){accountError.textContent=err.message;}
+    finally{sessionSubmitBtn.disabled=false;}
+};
+const accountChannel=window.BroadcastChannel?new BroadcastChannel("pharmassist-account"):null;
+if(accountChannel)accountChannel.onmessage=()=>location.reload();
+sessionBadge.onclick=()=>showSessionModal();
+document.getElementById("cancelSession").onclick=()=>sessionModal.close();
+sessionModal.onclose=()=>{pendingAction=null;password.value="";};
+logoutBtn.onclick=async()=>{
+    if(socket)stopVoiceChat();
+    try{
+        const res=await fetch("/api/account/logout",{method:"POST"});
+        if(!res.ok)throw new Error();
+        accountChannel?.postMessage("changed");
+        sessionStorage.removeItem("session_id");
+        location.reload();
+    }catch{accountError.textContent="Sign out failed. Try again.";}
+};
+sessionStorage.removeItem("session_id");
+renderProfile();
+window.accountReady=fetch("/api/account").then(r=>r.json()).then(data=>{
+    if(data.username){
+        sessionStorage.setItem("session_id",data.username);
+        if(sessionModal.open)sessionModal.close();
         renderProfile();
     }
-    resume?.();
-};
-
-sessionBadge.onclick = () => showSessionModal();
-document.getElementById("cancelSession").onclick = () => sessionModal.close();
-sessionModal.onclose = () => { pendingAction = null; };
-logoutBtn.onclick = () => {
-    if (socket) stopVoiceChat();
-    sessionStorage.removeItem("session_id");
-    window.dispatchEvent(new Event("pharmacy:logout"));
-    textInput.value = "";
-    sessionInput.value = "";
-    sessionModal.close();
-    renderProfile();
-};
-
-renderProfile();
+}).catch(()=>{});

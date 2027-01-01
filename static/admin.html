@@ -322,6 +322,15 @@
             .kpi-card { padding: 12px; }
             .kpi-value { font-size: 20px; }
         }
+        .metric-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(122px,1fr));gap:10px}
+        .metric-strip div{padding:14px;background:var(--soft);border-radius:14px;font-size:13px}
+        .metric-strip strong{display:block;font-size:23px;color:var(--deep)}
+        .trend{display:flex;align-items:end;gap:4px;height:110px;border-bottom:1px solid var(--line)}
+        .trend i{flex:1;background:var(--primary);border-radius:4px 4px 0 0;min-width:2px}
+        #requests p,#libraryRows p{overflow-wrap:anywhere;white-space:pre-wrap}
+        #requests .thread{max-height:260px;overflow:auto}
+        #insights td,#insights th{padding:12px 8px}
+        #insights td:first-child{white-space:normal;min-width:155px}
     </style>
 </head>
 <body>
@@ -383,6 +392,9 @@
         <div class="row g-4">
             <div class="col-lg-3">
                 <div class="nav flex-column nav-pills" id="adminTabs" role="tablist">
+                    <button class="nav-link" id="insights-tab" data-bs-toggle="pill" data-bs-target="#insights" type="button" role="tab"><i class="bi bi-bar-chart"></i> Analytics & demand</button>
+                    <button class="nav-link" id="inbox-tab" data-bs-toggle="pill" data-bs-target="#inbox" type="button" role="tab"><i class="bi bi-headset"></i> Pharmacist inbox <span id="queueCount" class="badge bg-secondary"></span></button>
+                    <button class="nav-link" id="knowledge-tab" data-bs-toggle="pill" data-bs-target="#knowledge" type="button" role="tab"><i class="bi bi-book"></i> Medicine library</button>
                     <button class="nav-link active" id="medicines-tab" data-bs-toggle="pill" data-bs-target="#medicines" type="button" role="tab">
                         <i class="bi bi-capsule"></i> Medicines
                     </button>
@@ -403,6 +415,37 @@
 
             <div class="col-lg-9">
                 <div class="tab-content" id="adminTabsContent">
+                    <section id="insights" class="tab-pane fade" role="tabpanel">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center"><h4>Last 28 days</h4><button class="btn btn-outline-primary btn-sm" id="reloadInsights">Refresh</button></div>
+                        <p>By reservation date, India time · Includes today</p>
+                        <div id="insightStats"></div>
+                        <h5 class="mt-4">Next 7 days · demand forecast</h5>
+                        <p class="small">Collected units by week, weighted 40%, 30%, 20% and 10% from newest to oldest. The gap compares the rounded estimate with current stock. Limited means fewer than three active weeks. No automatic purchases.</p>
+                        <div class="d-flex gap-3 align-items-center mb-2 flex-wrap"><input id="forecastQuery" class="form-control w-auto" placeholder="Find a product" aria-label="Find a forecast"><label><input type="checkbox" id="shortOnly"> Show gaps only</label></div>
+                        <div class="table-responsive"><table class="table"><thead><tr><th>Product</th><th>Stock</th><th>Forecast</th><th>Gap</th><th>History</th></tr></thead><tbody id="forecastRows"></tbody></table></div>
+                    </section>
+                    <section id="knowledge" class="tab-pane fade" role="tabpanel">
+                        <h4>Medicine library</h4>
+                        <p>Publish a reviewed factsheet for assistant searches. This does not change the inventory.</p>
+                        <form id="publishSheet" class="p-3 border rounded-4">
+                            <div class="row g-3">
+                                <label class="col-md-5">Medicine name<input required name="name" maxlength="120" class="form-control" placeholder="Exact catalog name"></label>
+                                <label class="col-md-7">Source and edition<input required name="source" maxlength="180" class="form-control" placeholder="Publisher, document and revision date"></label>
+                                <label class="col-12">Factsheet · UTF-8 text or Markdown<input name="document" required type="file" accept=".txt,.md" class="form-control"></label>
+                            </div>
+                            <p class="small mt-2">Up to 32 KiB, 12,000 characters and 4,000 per section. Use headings on separate lines. Only <b>Indications &amp; Uses</b> participates in topic searches. All sections are available by name. <a download href="/static/factsheet-template.txt">Download template</a></p>
+                            <label class="d-block"><input type="checkbox" name="reviewed" required> I reviewed the content and source. No personal data is included. Text may be sent to Gemini for indexing.</label>
+                            <label class="d-block"><input type="checkbox" name="replace"> Replace an existing factsheet with this name</label>
+                            <button class="btn btn-primary mt-3">Publish factsheet</button>
+                            <div role="status" class="mt-2" id="libraryStatus"></div>
+                        </form>
+                        <h5 class="mt-4">Published uploads</h5><div id="libraryRows"></div>
+                    </section>
+                    <section id="inbox" class="tab-pane fade" role="tabpanel">
+                        <h4>Pharmacist inbox</h4>
+                        <p class="small">Accept a request to reply. These messages are separate from assistant conversations. Inactive requests expire after seven days.</p>
+                        <p id="inboxStatus" role="status"></p><div id="requests"></div>
+                    </section>
                     <!-- MEDICINES TAB -->
                     <div class="tab-pane fade show active" id="medicines" role="tabpanel">
                         <div class="d-flex flex-wrap align-items-center justify-content-between mb-3 gap-2">
@@ -757,6 +800,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-<script src="/static/admin_script.js?v=4"></script>
+<script src="/static/admin_script.js?v=8"></script>
+<script src="/static/operations.js?v=2"></script>
 </body>
 </html>

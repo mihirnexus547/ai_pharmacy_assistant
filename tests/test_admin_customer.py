@@ -1,5 +1,6 @@
 from fastapi.testclient import TestClient
-from app.main import app, get_admin_token
+from app.main import app
+import os
 from database.database import SessionLocal
 from database.models import Customer
 
@@ -11,8 +12,9 @@ def test_admin_customer_flow():
     assert response.status_code == 401
     
     # 2. Get valid admin token and set cookie
-    admin_token = get_admin_token()
-    client.cookies.set("admin_token", admin_token)
+    from unittest.mock import patch
+    with patch.dict(os.environ,ADMIN_PASSWORD="test-password",ADMIN_USERNAME="staff"):
+        assert client.post("/api/admin/login",json={"username":"staff","password":"test-password"}).status_code==200
     
     # Clean up any existing customer with this phone
     db = SessionLocal()

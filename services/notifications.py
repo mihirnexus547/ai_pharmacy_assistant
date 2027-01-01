@@ -45,6 +45,11 @@ def collect_due(db, now):
                 ),
             )
         )
+    from database.models import LoginSession, Activity, Consultation
+
+    db.execute(delete(LoginSession).where(LoginSession.expires <= now))
+    db.execute(delete(Activity).where(Activity.created <= now - 35 * DAY))
+    db.execute(delete(Consultation).where(Consultation.changed <= now - 7 * DAY))
     db.execute(delete(Prescription).where(Prescription.created <= now - 7 * DAY))
     db.commit()
 

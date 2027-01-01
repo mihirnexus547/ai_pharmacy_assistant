@@ -220,6 +220,7 @@ class Cart(Base):
 
 class WebReceipt(Base):
     """Associate web checkouts with the device profile that confirmed them."""
+
     __tablename__ = "web_receipts"
     reference: Mapped[str] = mapped_column(String(32), primary_key=True)
     owner: Mapped[str] = mapped_column(String(80), index=True)
@@ -265,3 +266,56 @@ class Prescription(Base):
     lines: Mapped[list] = mapped_column(JSON)
     status: Mapped[str] = mapped_column(String(16), default="pending")
     note: Mapped[str] = mapped_column(String(500), default="")
+
+
+class Account(Base):
+    __tablename__ = "customer_accounts"
+    owner: Mapped[str] = mapped_column(String(80), primary_key=True)
+    username: Mapped[str] = mapped_column(String(60), unique=True)
+    password_hash: Mapped[str] = mapped_column(String(200))
+
+
+class LoginSession(Base):
+    __tablename__ = "login_sessions"
+    digest: Mapped[str] = mapped_column(String(64), primary_key=True)
+    owner: Mapped[str] = mapped_column(String(80), index=True)
+    expires: Mapped[int] = mapped_column(index=True)
+
+
+class FactSheet(Base):
+    __tablename__ = "medicine_documents"
+    key: Mapped[str] = mapped_column(String(120), primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    source: Mapped[str] = mapped_column(String(180))
+    updated: Mapped[int]
+    sections: Mapped[list] = mapped_column(JSON)
+
+
+class Consultation(Base):
+    __tablename__ = "pharmacist_requests"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    owner: Mapped[str] = mapped_column(String(80), index=True)
+    # A nullable unique key allows many closed conversations, one open per customer.
+    active: Mapped[str | None] = mapped_column(String(80), unique=True)
+    state: Mapped[str] = mapped_column(String(20), default="waiting")
+    changed: Mapped[int] = mapped_column(index=True)
+
+
+class SupportMessage(Base):
+    __tablename__ = "pharmacist_messages"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ticket: Mapped[int] = mapped_column(
+        ForeignKey("pharmacist_requests.id", ondelete="CASCADE"), index=True
+    )
+    staff: Mapped[bool]
+    body: Mapped[str] = mapped_column(String(2000))
+    created: Mapped[int]
+
+
+class Activity(Base):
+    __tablename__ = "operations_activity"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created: Mapped[int] = mapped_column(index=True)
+    event: Mapped[str] = mapped_column(String(80))
+    duration: Mapped[int]
+    success: Mapped[bool]

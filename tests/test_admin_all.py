@@ -1,6 +1,7 @@
 import sqlite3
 from fastapi.testclient import TestClient
-from app.main import app, get_admin_token
+from app.main import app
+import os
 from database.database import SessionLocal
 from database.models import Customer, Medicine, Order, OrderStatus
 
@@ -8,8 +9,9 @@ client = TestClient(app)
 
 def test_admin_full_flow():
     # Set admin token cookie
-    admin_token = get_admin_token()
-    client.cookies.set("admin_token", admin_token)
+    from unittest.mock import patch
+    with patch.dict(os.environ,ADMIN_PASSWORD="test-password",ADMIN_USERNAME="staff"):
+        assert client.post("/api/admin/login",json={"username":"staff","password":"test-password"}).status_code==200
 
     db = SessionLocal()
     

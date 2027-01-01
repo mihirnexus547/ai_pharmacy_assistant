@@ -11,7 +11,7 @@
     <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap">
     <link rel="stylesheet" href="/static/theme.css?v=1">
     <link rel="stylesheet" href="/static/styles.css?v=9">
-    <link rel="stylesheet" href="/static/shop.css?v=6">
+    <link rel="stylesheet" href="/static/shop.css?v=8">
 </head>
 <body>
 <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -52,7 +52,7 @@
             </label>
             <button class="cart" data-panel="cart" aria-label="Open cart" title="Open cart"><svg><use href="#basket"/></svg><span>Cart</span><b id="cartCount" aria-live="polite">0</b></button>
             <button id="sessionBadge" aria-label="Manage session" aria-haspopup="dialog">
-                <span id="initial"><svg><use href="#profile"/></svg></span><span id="sessionNameText">Start session</span>
+                <span id="initial"><svg><use href="#profile"/></svg></span><span id="sessionNameText">Sign in</span>
                 <svg class="chevron"><use href="#down"/></svg>
             </button>
         </div>
@@ -74,6 +74,7 @@
         <button data-panel="alerts"><span class="tile amber"><svg><use href="#bell"/></svg><b id="unread"></b></span><span>My alerts<small>Refills &amp; restocks</small></span><svg><use href="#next"/></svg></button>
         <button class="suggestion-chip" data-msg="What are the pharmacy opening hours?"><span class="tile blue"><svg><use href="#clock"/></svg></span><span><span class="hours-full">Opening hours</span><span class="hours-short">Hours</span><small>Plan your visit</small></span><svg><use href="#next"/></svg></button>
     </nav>
+    <div class="account-links"><button id="myOrders">My orders</button><button id="helpDesk">Pharmacist chat <span id="helpBadge"></span></button></div>
     <button id="alertBanner" hidden></button>
 
     <section class="conversation" aria-label="Assistant chat">
@@ -93,7 +94,7 @@
             <div class="voice-strip" hidden><div id="waveform"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div><span id="voiceStatus" role="status"></span></div>
             <div class="composer">
                 <button data-panel="rx" class="attach" title="Upload a prescription" aria-label="Upload a prescription"><svg><use href="#clip"/></svg></button>
-                <input id="textInput" placeholder="Ask about medicines, stock, or reservations..." aria-label="Message PharmAssist" autocomplete="off">
+                <input id="textInput" maxlength="2000" placeholder="Ask about medicines, stock, or reservations..." aria-label="Message PharmAssist" autocomplete="off">
                 <button id="startBtn" aria-label="Start voice chat"><svg><use href="#mic"/></svg><span>Speak</span></button>
                 <button id="stopBtn" aria-label="Stop voice chat" disabled><i></i><span>Stop</span></button>
                 <button id="sendBtn" aria-label="Send message"><svg><use href="#send"/></svg></button>
@@ -114,16 +115,31 @@
 <dialog id="sessionModal" aria-labelledby="sessionTitle">
     <button id="cancelSession" aria-label="Close">×</button>
     <span class="tile"><svg><use href="#profile"/></svg></span>
-    <h2 id="sessionTitle">Start a session</h2>
-    <p>Use the same name on this browser to return to your cart, reminders and prescriptions. Use a private device.</p>
+    <h2 id="sessionTitle">Sign in</h2>
+    <p id="accountHint">Use a private username and a password of at least 10 characters. Your account keeps your cart and chat history. Pharmacy staff can review chats. Use Clear chat to delete assistant memory.</p>
     <form id="sessionForm">
-        <label for="sessionInput">Session name</label>
-        <input id="sessionInput" maxlength="60" placeholder="Your name or nickname" required pattern=".*\S.*" autofocus>
-        <button id="sessionSubmitBtn" class="primary wide">Start session</button>
+        <label for="sessionInput">Username</label>
+        <input id="sessionInput" autocomplete="username" maxlength="60" placeholder="Letters, numbers, dots, _ or -" required pattern="[a-zA-Z0-9_.\-]{3,60}" autofocus>
+        <label for="accountPassword">Password</label>
+        <input id="accountPassword" type="password" autocomplete="current-password" minlength="10" maxlength="128" required>
+        <button id="sessionSubmitBtn" class="primary wide">Sign in</button>
+        <button id="changeMode" type="button">Create an account</button>
     </form>
-    <button id="logoutBtn" hidden>Log out</button>
+    <p id="accountError" role="alert"></p>
+    <button id="logoutBtn" hidden>Sign out</button>
 </dialog>
-<script src="/static/script.js?v=10"></script>
-<script src="/static/shop.js?v=7"></script>
+<dialog id="desk">
+    <header><h2 id="deskTitle"></h2><button id="closeDesk" aria-label="Close">×</button></header>
+    <p id="deskStatus" role="status"></p>
+    <div id="deskBody"></div>
+    <form id="deskForm"><label for="requestMessage">Private message to pharmacy staff</label>
+        <textarea maxlength="2000" id="requestMessage" placeholder="What would you like help with?" required></textarea>
+        <button class="primary wide">Send to pharmacy</button>
+    </form>
+    <button id="endDesk" hidden>End conversation</button>
+</dialog>
+<script src="/static/script.js?v=13"></script>
+<script src="/static/shop.js?v=9"></script>
+<script src="/static/desk.js?v=1"></script>
 </body>
 </html>

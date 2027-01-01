@@ -1,3 +1,5 @@
+from app.access import customer_owner, same_origin, limit
+
 """
 WebSocket endpoint for browser voice chat.
 """
@@ -10,7 +12,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from providers.deepgram import DeepgramClient
 from services.logger import logger
 from services.voice import voice_service
-from services.languages import Language, thread_key
+from services.languages import Language
 
 router = APIRouter()
 
@@ -20,9 +22,17 @@ async def websocket_audio(
     websocket: WebSocket, session_id: str = "browser", language: Language = "auto"
 ):
 
+    try:
+        if not same_origin(websocket):
+            raise ValueError()
+        owner = await asyncio.to_thread(customer_owner, websocket)
+        limit(("socket", owner), 20)
+    except Exception:
+        await websocket.close(code=1008)
+        return
     await websocket.accept()
 
-    session_id = thread_key(websocket.cookies.get("pharm_device"), session_id)
+    session_id = owner
 
     dg = DeepgramClient()
     await dg.connect(language=language)
@@ -67,6 +77,8 @@ async def websocket_audio(
                     if not full_transcript:
                         continue
 
+                    await asyncio.to_thread(customer_owner, websocket)
+                    limit(("turn", owner), 30)
                     # User finished speaking -> measure LLM + Tools
                     llm_start = time.perf_counter()
                     response = await voice_service.process_transcript(
@@ -98,7 +110,9 @@ async def websocket_audio(
                             voice_service.generate_speech, response, language
                         )
                     except Exception as tts_err:
-                        logger.error(f"[{session_id}] TTS synthesis failed: {tts_err}")
+                        logger.error(
+                            f"[{session_id}] TTS synthesis failed: {type(tts_err).__name__}"
+                        )
                         continue
                     tts_ms = (time.perf_counter() - tts_start) * 1000
                     logger.info(
@@ -133,7 +147,7 @@ async def websocket_audio(
                     )
 
             except Exception as e:
-                print("Error in transcript_worker:", e)
+                logger.warning("Audio stream closed (%s)", type(e).__name__)
                 try:
                     await websocket.close()
                 except Exception:

@@ -84,3 +84,52 @@ def process(data):
         return image, lines
     finally:
         _image_slot.release()
+
+
+def review_hints(lines, db):
+    """Catalog candidates are suggestions for staff, never substitutions or orders."""
+    from database.models import Medicine
+    from sqlalchemy import func, or_
+    import re
+
+    hints = []
+    seen = set()
+    for line in lines:
+        name = line["medicine"].strip().lower()
+        strength = re.sub(r"\s+", "", line["strength"].lower())
+        key = (name, strength)
+        warnings = []
+        if line.get("unclear") or not name:
+            warnings.append("Unclear reading")
+        if not strength:
+            warnings.append("Missing strength")
+        if not line["quantity"].strip():
+            warnings.append("Quantity not written")
+        if key in seen:
+            warnings.append("Possible duplicate")
+        seen.add(key)
+        matches = db.query(Medicine).filter(
+            or_(
+                func.lower(Medicine.name) == name,
+                func.lower(Medicine.generic_name) == name,
+            )
+        )
+        if strength:
+            matches = matches.filter(
+                func.replace(func.lower(Medicine.strength), " ", "") == strength
+            )
+        variants = matches.order_by(Medicine.id).limit(6).all() if name else []
+        if not variants:
+            warnings.append("No exact catalog match")
+        elif len(variants) > 1:
+            warnings.append("Multiple catalog variants")
+        hints.append(
+            dict(
+                warnings=warnings,
+                variants=[
+                    f"#{m.id} {m.name} {m.strength} · {m.manufacturer}"
+                    for m in variants
+                ],
+            )
+        )
+    return hints

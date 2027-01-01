@@ -18,7 +18,6 @@ GEMINI_MODELS = [
     "gemini-3-flash-preview",
     "gemini-4-hydrogen",
     "gemini-helium",
-    
 ]
 
 GROQ_MODELS = [
@@ -34,7 +33,7 @@ def _build_gemini_model(model_name: str, api_key: str) -> ChatGoogleGenerativeAI
         temperature=settings.LLM_TEMPERATURE,
         max_output_tokens=settings.MAX_TOKENS,
         max_retries=0,
-        timeout = 10,
+        timeout=10,
     )
 
 
@@ -49,13 +48,17 @@ def _build_groq_model(model_name: str, api_key: str) -> ChatGroq:
     )
 
 
-def get_llm() -> Runnable:
+def get_llm(fast=False) -> Runnable:
     """
     Returns the configured LLM chain with automatic fallbacks:
     Try the configured Gemini model first, then the other Gemini models and Groq.
     """
-    has_gemini = bool(settings.GEMINI_API_KEY and settings.GEMINI_API_KEY != "DUMMY_GEMINI_API_KEY")
-    has_groq = bool(settings.GROQ_API_KEY and settings.GROQ_API_KEY != "DUMMY_GROQ_API_KEY")
+    has_gemini = bool(
+        settings.GEMINI_API_KEY and settings.GEMINI_API_KEY != "DUMMY_GEMINI_API_KEY"
+    )
+    has_groq = bool(
+        settings.GROQ_API_KEY and settings.GROQ_API_KEY != "DUMMY_GROQ_API_KEY"
+    )
 
     gemini_order = [settings.GEMINI_MODEL] + [
         m for m in GEMINI_MODELS if m != settings.GEMINI_MODEL
@@ -71,12 +74,14 @@ def get_llm() -> Runnable:
         groq_key = settings.GROQ_API_KEY or "DUMMY_GROQ_API_KEY"
         candidates.extend(_build_groq_model(m, groq_key) for m in GROQ_MODELS)
 
+    if fast and has_groq:
+        candidates.sort(key=lambda model: not isinstance(model, ChatGroq))
     primary, *fallbacks = candidates
     if not fallbacks:
         return primary
 
     logger.info(
-        f"Configured LLM fallback chain: primary={gemini_order[0] if (has_gemini or not has_groq) else GROQ_MODELS[0]}, "
+        f"Configured LLM fallback chain: primary={type(primary).__name__}, "
         f"total_models={len(candidates)}"
     )
     return primary.with_fallbacks(fallbacks)

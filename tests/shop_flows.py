@@ -26,6 +26,7 @@ os.environ.update(
     ADMIN_USERNAME="review",
     ELEVENLABS_API_KEY="dummy",
     DEEPGRAM_API_KEY="",
+    TWILIO_AUTH_TOKEN="",
     DEBUG="false",
     RENDER="",
     PRESCRIPTION_UPLOADS="false",
@@ -67,12 +68,27 @@ with SessionLocal() as db:
 
 class ShopTests(unittest.TestCase):
     def setUp(self):
+        from app import access
+
+        access._attempts.clear()
         with SessionLocal() as db:
             db.get(Medicine, 3).stock = 0
             db.commit()
         self.client = TestClient(app, headers={"X-Profile": "tester"})
         self.client.get("/assistant")
-        self.owner = thread_key(self.client.cookies["pharm_device"], "tester")
+        from app.access import identity
+
+        self.credentials = {
+            "username": "tester" + os.urandom(5).hex(),
+            "password": "synthetic password",
+        }
+        self.assertEqual(
+            self.client.post(
+                "/api/account/register", json=self.credentials
+            ).status_code,
+            200,
+        )
+        self.owner = identity(self.client.cookies["customer_token"])
 
     def state(self):
         return self.client.get("/api/shop").json()
@@ -124,13 +140,23 @@ class ShopTests(unittest.TestCase):
                 2,
             )
         self.assertEqual(self.state()["receipt"]["reference"], receipt["reference"])
-        different = self.client.get("/api/shop", headers={"X-Profile": "someone-else"}).json()
+        other = TestClient(app)
+        other.post(
+            "/api/account/register",
+            json={**self.credentials, "username": "alt" + os.urandom(5).hex()},
+        )
+        different = other.get("/api/shop", headers={"X-Profile": "tester"}).json()
         self.assertIsNone(different["receipt"])
         for _ in range(2):
             cancel_reservation.invoke({"order_id": receipt["orders"][0]})
-        status = self.client.post("/chat", json={
-            "language": "gu", "session_id": "tester", "message": "shu order thai gyo"
-        }).json()["response"]
+        status = self.client.post(
+            "/chat",
+            json={
+                "language": "gu",
+                "session_id": "tester",
+                "message": "shu order thai gyo",
+            },
+        ).json()["response"]
         self.assertIn(f"#{receipt['orders'][0]} Cancelled", status)
         self.assertIn(f"#{receipt['orders'][1]} Reserved", status)
         with SessionLocal() as db:
@@ -152,10 +178,15 @@ class ShopTests(unittest.TestCase):
             self.client.get("/api/shop", headers={"X-Profile": "other"}).json()["cart"][
                 "lines"
             ],
-            [],
+            self.state()["cart"]["lines"],
         )
         other = TestClient(app, headers={"X-Profile": "tester"})
         other.get("/assistant")
+        self.assertEqual(other.get("/api/shop").status_code, 401)
+        other.post(
+            "/api/account/register",
+            json={**self.credentials, "username": "alt" + os.urandom(5).hex()},
+        )
         self.assertEqual(other.get("/api/shop").json()["cart"]["lines"], [])
 
     def test_alerts(self):
@@ -266,13 +297,29 @@ class ShopTests(unittest.TestCase):
             self.client.get(path + "/photo").headers["content-type"], "image/jpeg"
         )
         self.assertEqual(
-            self.client.put(path, json={"status": "verified"}).status_code, 200
+            self.client.put(
+                path,
+                json={
+                    "status": "verified",
+                    "lines": [
+                        dict(
+                            medicine="Test1",
+                            strength="1 mg",
+                            quantity="2",
+                            unclear=False,
+                        )
+                    ],
+                },
+            ).status_code,
+            200,
         )
         self.assertEqual(self.client.get(path + "/photo").status_code, 404)
         self.assertEqual(self.state()["reviews"][0]["status"], "verified")
         with SessionLocal() as db:
             self.assertIsNone(db.get(Prescription, rid).image)
             notifications.collect_due(db, int(time.time()) + 8 * 86400)
+        self.assertEqual(self.client.get("/api/shop").status_code, 401)
+        self.client.post("/api/account/login", json=self.credentials)
         self.assertFalse(self.state()["reviews"])
 
     def test_language_routing(self):
@@ -365,8 +412,11 @@ class ShopTests(unittest.TestCase):
         from langchain_google_genai import ChatGoogleGenerativeAI
         from langchain_core.messages import AIMessage
         from langchain_core.outputs import ChatGeneration, ChatResult
+
         claim = "મેં Zydus ના Paracetamol ને તમારા કાર્ટમાં ઉમેરી દીધું છે. ચુકવણી પૂર્ણ કરો."
-        result = ChatResult(generations=[ChatGeneration(message=AIMessage(content=claim))])
+        result = ChatResult(
+            generations=[ChatGeneration(message=AIMessage(content=claim))]
+        )
         data = {"language": "gu", "session_id": "tester", "message": "Zydus"}
         with patch.object(settings, "GEMINI_API_KEY", "mock"), patch.object(
             ChatGoogleGenerativeAI, "_generate", return_value=result
@@ -387,16 +437,23 @@ class ShopTests(unittest.TestCase):
     def test_empty_model_reply_after_catalog_search(self):
         from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
         from services.cart_replies import verify_web_reply
+
         with SessionLocal() as db:
             db.get(Medicine, 6).manufacturer = "OtherCo"
             db.commit()
-        state = {"messages": [
-            HumanMessage(content="Which manufacturers?"),
-            ToolMessage(name="search_medicine", tool_call_id="search", content=(
-                "Catalog ID: 5, Brand Name: Test5\nCatalog ID: 6, Brand Name: Test6"
-            )),
-            AIMessage(id="blank", content=""),
-        ]}
+        state = {
+            "messages": [
+                HumanMessage(content="Which manufacturers?"),
+                ToolMessage(
+                    name="search_medicine",
+                    tool_call_id="search",
+                    content=(
+                        "Catalog ID: 5, Brand Name: Test5\nCatalog ID: 6, Brand Name: Test6"
+                    ),
+                ),
+                AIMessage(id="blank", content=""),
+            ]
+        }
         config = {"configurable": {"thread_id": self.owner, "language": "gu"}}
         replacement = verify_web_reply(state, config)["messages"][0]
         self.assertEqual(replacement.id, "blank")
@@ -407,18 +464,32 @@ class ShopTests(unittest.TestCase):
 
     def test_manufacturer_followup_without_model(self):
         from tools.medicine_tools import search_medicine
+
         with SessionLocal() as db:
             for maker in ("TestCo", "MakerB"):
-                db.add(Medicine(name="SampleTab", strength="500 mg", stock=12,
-                                generic_name="SampleDrug", manufacturer=maker, price=10))
+                db.add(
+                    Medicine(
+                        name="SampleTab",
+                        strength="500 mg",
+                        stock=12,
+                        generic_name="SampleDrug",
+                        manufacturer=maker,
+                        price=10,
+                    )
+                )
             db.commit()
         for term in ("SampleTab 500 mg", "SampleTab 500mg MakerB"):
             self.assertIn("MakerB", search_medicine.invoke({"medicine_name": term}))
-        self.assertNotIn("MakerB", search_medicine.invoke({"medicine_name": "SampleTab 50 mg"}))
+        self.assertNotIn(
+            "MakerB", search_medicine.invoke({"medicine_name": "SampleTab 50 mg"})
+        )
+
         def say(message):
-            return self.client.post("/chat", json={
-                "session_id": "tester", "message": message, "language": "gu"
-            }).json()["response"]
+            return self.client.post(
+                "/chat",
+                json={"session_id": "tester", "message": message, "language": "gu"},
+            ).json()["response"]
+
         ask = "મારે SampleTab 500 mg નું 1 યુનિટ કાર્ટમાં ઉમેરવું છે."
         question = say(ask)
         self.assertIn("કંપની", question)
@@ -471,9 +542,41 @@ class ShopTests(unittest.TestCase):
                     session_id=self.owner, message="नमस्कार", language="mr"
                 )
                 synth.assert_called_once_with("नमस्कार", language="mr")
-        xml = self.client.post("/twilio/inbound", data={"From": "+919123456789"}).text
+        self.assertEqual(self.client.post("/twilio/inbound", data={}).status_code, 503)
+        with patch("app.twilio_ws.authorized", return_value=True):
+            xml = self.client.post(
+                "/twilio/inbound", data={"From": "+919123456789"}
+            ).text
         self.assertIn('<Parameter name="caller_phone" value="9123456789"', xml)
         self.assertIn('wss://testserver/ws/twilio"', xml)
+
+    def test_signed_phone_webhook(self):
+        from twilio.request_validator import RequestValidator
+
+        form = {"From": "+919876543210", "CallSid": "synthetic"}
+        url = "http://testserver/twilio/inbound"
+        signature = RequestValidator("local-test").compute_signature(url, form)
+        with patch.dict(os.environ, TWILIO_AUTH_TOKEN="local-test"):
+            self.assertEqual(self.client.post(url, data=form).status_code, 403)
+            self.assertEqual(
+                self.client.post(
+                    url, data=form, headers={"X-Twilio-Signature": signature}
+                ).status_code,
+                200,
+            )
+
+    def test_admin_and_customer_flows(self):
+        import runpy
+
+        for script in [
+            "test_admin_all.py",
+            "test_admin_customer.py",
+            "test_reserve_manufacturer.py",
+        ]:
+            tests = runpy.run_path(str(root / "tests" / script))
+            for name, fn in tests.items():
+                if name.startswith("test_") and callable(fn):
+                    fn()
 
     def test_phone_checkout(self):
         from services.phone_cart import PhoneBasket
@@ -539,9 +642,9 @@ class ShopTests(unittest.TestCase):
             async def get_message(self):
                 await asyncio.sleep(60)
 
-        with patch("app.twilio_ws.PhoneBasket", return_value=basket), patch(
-            "app.twilio_ws.DeepgramClient", Deepgram
-        ), patch(
+        with patch("app.twilio_ws.authorized", return_value=True), patch(
+            "app.twilio_ws.PhoneBasket", return_value=basket
+        ), patch("app.twilio_ws.DeepgramClient", Deepgram), patch(
             "services.conversation.conversation_service.chat", return_value="Welcome"
         ), patch.object(
             tts, "text_to_speech", return_value=b"audio"
@@ -597,6 +700,242 @@ class ShopTests(unittest.TestCase):
             notifications.deliver(sub)
             self.assertFalse(post.call_args.kwargs["allow_redirects"])
             self.assertEqual(post.call_args.args[0], sub["endpoint"])
+
+    def staff(self):
+        staff = TestClient(app)
+        self.assertEqual(
+            staff.post(
+                "/api/admin/login",
+                json={"username": "review", "password": "offline-test"},
+            ).status_code,
+            200,
+        )
+        return staff
+
+    def test_sessions_and_order_ownership(self):
+        other = TestClient(app)
+        self.assertEqual(
+            other.post("/chat", json={"message": "hello"}).status_code, 401
+        )
+        self.assertEqual(
+            other.post("/api/account/register", json=self.credentials).status_code, 409
+        )
+        self.assertEqual(
+            other.post(
+                "/api/account/login",
+                json={**self.credentials, "password": "incorrect111"},
+            ).status_code,
+            401,
+        )
+        self.assertEqual(
+            other.post(
+                "/api/account/register",
+                json={**self.credentials, "username": "different"},
+            ).status_code,
+            200,
+        )
+        self.assertEqual(other.get("/api/admin/data").status_code, 401)
+        cart = self.add(1, 1).json()
+        oid = self.client.post(
+            "/api/shop/checkout",
+            json={
+                "name": "Test",
+                "phone": "9999999999",
+                "version": cart["version"],
+                "prices": {"1": 125},
+                "confirmed": True,
+            },
+        ).json()["orders"][0]
+        self.assertEqual(other.get("/api/account/orders").json(), [])
+        path = f"/api/account/orders/{oid}/cancel"
+        self.assertEqual(other.post(path).status_code, 404)
+        self.assertEqual(
+            self.client.post(
+                path, headers={"Origin": "https://other.invalid"}
+            ).status_code,
+            403,
+        )
+        self.assertEqual(self.client.get("/api/account/orders").json()[0]["id"], oid)
+        token = self.client.cookies["customer_token"]
+        self.client.post("/api/account/logout")
+        self.client.cookies.set("customer_token", token)
+        self.assertEqual(self.client.post(path).status_code, 401)
+        self.client.cookies.clear()
+        self.client.post("/api/account/login", json=self.credentials)
+        self.assertEqual(self.client.post(path).status_code, 200)
+        self.assertEqual(self.client.post(path).status_code, 409)
+        staff = self.staff()
+        token = staff.cookies["admin_token"]
+        staff.post("/api/admin/logout")
+        staff.cookies.set("admin_token", token)
+        self.assertEqual(staff.get("/api/admin/analytics").status_code, 401)
+
+    def test_upload_and_section_ranking(self):
+        from tools.rag_tools import get_drug_knowledge, search_drug_by_indication
+        from services.knowledge import ranked
+
+        path = "/api/admin/knowledge"
+        self.assertEqual(self.client.get(path).status_code, 401)
+        staff = self.staff()
+        data = dict(name="SampleZ", source="Review 12", reviewed=True)
+        content = b"# Overview\nFictional test product.\n## Uses\nbluewidget\nSIDE EFFECTS\norangewidget"
+
+        def publish(text, **params):
+            return staff.post(
+                path, data={**data, **params}, files={"document": ("sample.md", text)}
+            )
+
+        self.assertEqual(publish(content, reviewed=False).status_code, 422)
+        self.assertEqual(publish(b"\x00x").status_code, 422)
+        self.assertEqual(publish(content).status_code, 200)
+        self.assertEqual(publish(content).status_code, 409)
+        self.assertIn(
+            "Review 12", get_drug_knowledge.invoke({"medicine_name": "SampleZ"})
+        )
+        result = search_drug_by_indication.invoke({"symptom_or_use": "bluewidget"})
+        self.assertIn("SampleZ", result)
+        self.assertNotIn("orangewidget", result)
+        self.assertFalse(ranked("orangewidget"))
+        self.assertIn(
+            "Bundled factsheet",
+            get_drug_knowledge.invoke({"medicine_name": "Dolo 650"}),
+        )
+        with patch(
+            "services.knowledge.embed",
+            side_effect=lambda texts: [[1.0] + [0.0] * 3071 for _ in texts],
+        ):
+            self.assertTrue(publish(content, replace=True).json()["semantic"])
+            self.assertEqual(ranked("bluewidget")[0]["medicine"], "SampleZ")
+        self.assertEqual(staff.delete(path + "/samplez").status_code, 200)
+        self.assertFalse(ranked("bluewidget"))
+
+    def test_staff_inbox(self):
+        staff = self.staff()
+        other = TestClient(app)
+        other.post(
+            "/api/account/register",
+            json={**self.credentials, "username": "otherstafftest"},
+        )
+        url = "/api/support"
+        tid = self.client.post(url, json={"text": "test question"}).json()["id"]
+        self.assertIsNone(other.get(url).json())
+        self.assertEqual(other.post(f"{url}/{tid}/close").status_code, 404)
+        path = f"/api/admin/support/{tid}"
+        self.assertEqual(self.client.post(path + "/accept").status_code, 401)
+        self.assertEqual(
+            staff.post(path + "/reply", json={"text": "Hello"}).status_code, 409
+        )
+        self.assertEqual(staff.post(path + "/accept").status_code, 200)
+        staff.post(path + "/reply", json={"text": "Hello"})
+        self.assertTrue(self.client.get(url).json()["messages"][-1]["staff"])
+        self.assertEqual(self.client.get(url).json()["messages"][-1]["text"], "Hello")
+        self.assertEqual(self.client.post(f"{url}/{tid}/close").status_code, 200)
+        self.assertEqual(staff.get("/api/admin/support").json(), [])
+
+    def test_forecast_and_metrics(self):
+        from services.analytics import project
+        from database.models import Customer, OrderStatus
+
+        self.assertEqual(project([10, 0, 0, 0], 1)["shortage"], 3)
+        self.assertIsNone(project([0] * 4, 0)["forecast"])
+        with SessionLocal() as db:
+            customer = Customer(name="Review", phone="9876543001")
+            db.add(customer)
+            db.flush()
+            for status in (
+                OrderStatus.COLLECTED,
+                OrderStatus.CANCELLED,
+                OrderStatus.RESERVED,
+            ):
+                db.add(
+                    Order(
+                        customer_id=customer.id,
+                        medicine_id=7,
+                        quantity=20,
+                        status=status,
+                    )
+                )
+            db.commit()
+        result = self.staff().get("/api/admin/analytics").json()
+        item = next(f for f in result["forecasts"] if f["id"] == 7)
+        self.assertEqual(item["weekly"], [20, 0, 0, 0])
+        self.assertEqual(item["forecast"], 8)
+        self.assertEqual(len(result["trend"]), 28)
+
+    def test_stream_memory_and_routing(self):
+        import json
+        from services.agent import context, web_agent
+        from services.conversation import classify
+        from langchain_google_genai import ChatGoogleGenerativeAI
+        from langchain_core.messages import AIMessageChunk, HumanMessage
+        from langchain_core.outputs import ChatGenerationChunk
+
+        self.assertEqual(
+            len(context([HumanMessage(content="hello") for _ in range(20)])), 8
+        )
+        self.assertEqual(classify("stock of product", "en")[0], "fast")
+        self.assertEqual(classify("add to my cart", "en")[0], "transaction")
+
+        def ask(q):
+            res = self.client.post("/chat/stream", json={"message": q})
+            return [json.loads(line) for line in res.text.splitlines()]
+
+        self.assertIn("Sunday", ask("What are your opening hours?")[-1]["response"])
+
+        def generate(*args, **kwargs):
+            for word in ("Hello", " there"):
+                yield ChatGenerationChunk(
+                    message=AIMessageChunk(
+                        content=word,
+                        response_metadata=(
+                            {"finish_reason": "STOP"} if word == " there" else {}
+                        ),
+                    )
+                )
+
+        with patch.object(settings, "GEMINI_API_KEY", "fake"), patch.object(
+            ChatGoogleGenerativeAI, "_stream", side_effect=generate
+        ):
+            events = ask("Hello")
+            self.assertEqual(
+                [m["delta"] for m in events if "delta" in m], ["Hello", " there"]
+            )
+            self.assertEqual(events[-1]["response"], "Hello there")
+            self.assertFalse(any("delta" in m for m in ask("add to my cart")))
+        config = {"configurable": {"thread_id": self.owner}}
+        self.assertTrue(web_agent.get_state(config).values["messages"])
+        staff = self.staff()
+        self.assertEqual(staff.get("/api/admin/data").json()["chats"][self.owner], [])
+        self.assertTrue(staff.get("/api/admin/chats/" + self.owner).json())
+        self.assertEqual(self.client.delete("/api/account/memory").status_code, 200)
+        self.assertFalse(web_agent.get_state(config).values.get("messages"))
+
+    def test_prescription_corrections(self):
+        from services.prescriptions import review_hints
+
+        lines = [dict(medicine="Test1", strength="1 mg", quantity="", unclear=True)] * 2
+        with SessionLocal() as db:
+            result = review_hints(lines, db)
+            self.assertIn("Possible duplicate", result[1]["warnings"])
+            self.assertTrue(result[0]["variants"])
+            rec = Prescription(
+                owner=self.owner, created=int(time.time()), image=b"test", lines=lines
+            )
+            db.add(rec)
+            db.commit()
+            url = f"/api/admin/prescriptions/{rec.id}"
+        self.assertEqual(
+            self.staff()
+            .put(url, json={"status": "verified", "lines": lines})
+            .status_code,
+            422,
+        )
+        self.assertEqual(
+            self.staff()
+            .put(url, json={"status": "rejected", "note": "Please resubmit"})
+            .status_code,
+            200,
+        )
 
 
 unittest.main(verbosity=2)

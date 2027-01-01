@@ -92,7 +92,7 @@ class LLMLatencyCallback(BaseCallbackHandler):
             self.llm_total_ms += ms
             status = getattr(error, "status_code", None)
             status_part = f", status={status}" if status is not None else ""
-            detail = " ".join(str(error).split())[:300]
+            detail = "Provider error"
             logger.warning(
                 f"[{self.session_id}] [Latency] LLM FAIL ({model}): {ms:.2f} ms ({type(error).__name__}{status_part}) | {detail}"
             )

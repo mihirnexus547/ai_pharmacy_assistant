@@ -13,12 +13,13 @@
     const quantity = id => state.cart.lines.find(m=>m.id===id)?.quantity || 0;
 
     async function api(path="", method="GET", payload) {
-        const headers = {"X-Profile": encodeURIComponent(SESSION_ID)};
+        const headers = {};
         if (payload && !(payload instanceof FormData)) {
             headers["Content-Type"] = "application/json";
             payload = JSON.stringify(payload);
         }
         const res = await fetch("/api/shop"+path, {method, headers, body:payload, cache:"no-store"});
+        if(res.status===401){sessionStorage.removeItem("session_id");location.reload();throw new Error("Sign in again.");}
         const data = await res.json();
         if (!res.ok) throw new Error(typeof data.detail==="string" ? data.detail : "Please check the entered details and try again.");
         return data;
@@ -275,6 +276,7 @@
         refresh().then(()=>{if(dialog.open && panel==="alerts" && !busy)alerts();}).catch(()=>{});
     }},30000);
     window.addEventListener("focus",update);
+    window.accountReady.then(()=>{
     const requestedPanel = location.hash.slice(1);
     if (["catalog", "rx", "alerts", "cart"].includes(requestedPanel)) {
         history.replaceState(null, "", location.pathname + location.search);
@@ -282,4 +284,5 @@
     } else {
         update();
     }
+    });
 })();

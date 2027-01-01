@@ -1,3 +1,5 @@
+from app.access import customer_owner, same_origin, limit
+
 """
 WebSocket endpoint for the AI Pharmacy Assistant.
 """
@@ -5,7 +7,6 @@ WebSocket endpoint for the AI Pharmacy Assistant.
 import time
 import asyncio
 from schemas.chat import ChatRequest
-from services.languages import thread_key
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
@@ -28,6 +29,14 @@ async def websocket_endpoint(websocket: WebSocket):
     }
     """
 
+    try:
+        if not same_origin(websocket):
+            raise ValueError()
+        owner = await asyncio.to_thread(customer_owner, websocket)
+        limit(("socket", owner), 20)
+    except Exception:
+        await websocket.close(code=1008)
+        return
     await websocket.accept()
 
     logger.info("WebSocket client connected.")
@@ -38,9 +47,8 @@ async def websocket_endpoint(websocket: WebSocket):
             data = await websocket.receive_json()
 
             validated = ChatRequest.model_validate({"session_id": "default", **data})
-            session_id = thread_key(
-                websocket.cookies.get("pharm_device"), validated.session_id
-            )
+            session_id = await asyncio.to_thread(customer_owner, websocket)
+            limit(("turn", session_id), 30)
             message = data.get("message", "")
 
             ws_start = time.perf_counter()
@@ -63,6 +71,6 @@ async def websocket_endpoint(websocket: WebSocket):
 
     except Exception as e:
 
-        logger.exception(e)
+        logger.warning("Socket closed (%s)", type(e).__name__)
 
-        await websocket.send_json({"error": str(e)})
+        await websocket.send_json({"error": "Unable to complete request."})

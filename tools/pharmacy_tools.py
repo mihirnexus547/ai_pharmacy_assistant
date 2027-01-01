@@ -58,14 +58,8 @@ def contact_information() -> str:
 
 @tool
 def transfer_to_pharmacist() -> str:
-    """
-    Mock transfer to pharmacist.
-    """
-
-    return (
-        "Certainly. I'm transferring you to a pharmacist now. "
-        "Please stay on the line."
-    )
+    """Explain how to reach human support without sharing user messages automatically."""
+    return "Open Pharmacist chat on the website and send a message to the pharmacy team. A pharmacist must accept before they can reply."
 
 
 PHARMACY_TOOLS = [

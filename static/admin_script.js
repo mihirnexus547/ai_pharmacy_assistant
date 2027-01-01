@@ -61,7 +61,7 @@ async function loadAdminData() {
         }
         if (orderMedicineSelect) {
             orderMedicineSelect.innerHTML = `<option value="" disabled selected>Choose a medicine...</option>` + 
-                adminData.medicines.map(m => `<option value="${m.id}">${m.name} (Stock: ${m.stock})</option>`).join("");
+                adminData.medicines.map(m => `<option value="${m.id}">${safeText(m.name)} (Stock: ${m.stock})</option>`).join("");
         }
     } catch (err) {
         console.error("Failed to load admin data:", err);
@@ -75,10 +75,10 @@ function renderMedicines(list) {
     medicinesTableBody.innerHTML = list.map(m => `
         <tr>
             <td><strong>${m.id}</strong></td>
-            <td><span class="text-primary fw-bold">${m.name}</span></td>
-            <td>${m.generic_name}</td>
-            <td><span class="badge strength">${m.strength}</span></td>
-            <td>${m.manufacturer}</td>
+            <td><span class="text-primary fw-bold">${safeText(m.name)}</span></td>
+            <td>${safeText(m.generic_name)}</td>
+            <td><span class="badge strength">${safeText(m.strength)}</span></td>
+            <td>${safeText(m.manufacturer)}</td>
             <td>₹${m.price.toFixed(2)}</td>
             <td>
                 <span class="fw-bold ${m.stock > 0 ? 'text-success' : 'text-danger'}">
@@ -89,7 +89,7 @@ function renderMedicines(list) {
                 <button class="btn btn-outline-primary btn-sm me-1" onclick="openEditMedicine(${m.id})" style="border-radius: 50px; font-weight: 600; padding: 4px 12px; font-size: 13px;">
                     <i class="bi bi-pencil-fill"></i> Edit
                 </button>
-                <button class="btn btn-outline-danger btn-sm" onclick="confirmDeleteMedicine(${m.id}, '${m.name.replace(/'/g, "\\'")}')" style="border-radius: 50px; font-weight: 600; padding: 4px 12px; font-size: 13px;">
+                <button class="btn btn-outline-danger btn-sm" onclick="confirmDeleteMedicine(${m.id},this.dataset.name)" data-name="${safeText(m.name)}" style="border-radius: 50px; font-weight: 600; padding: 4px 12px; font-size: 13px;">
                     <i class="bi bi-trash-fill"></i> Delete
                 </button>
             </td>
@@ -147,7 +147,7 @@ function renderOrders(list) {
             <td><strong>${o.id}</strong>${o.basket ? `<small class="d-block">Basket ${o.basket}</small>` : ""}</td>
             <td><span class="fw-bold">${safeText(o.customer_name)}</span></td>
             <td><i class="bi bi-telephone text-muted me-1"></i> ${safeText(o.customer_phone)}</td>
-            <td><span class="text-primary fw-bold">${o.medicine_name}</span></td>
+            <td><span class="text-primary fw-bold">${safeText(o.medicine_name)}</span></td>
             <td><span class="badge bg-secondary">${o.quantity}</span></td>
             <td><span class="badge-status ${o.status}">${o.status}</span></td>
             <td><span class="text-muted" style="font-size: 13px;">${formatDateTime(o.reserved_at)}</span></td>
@@ -193,7 +193,9 @@ function renderSessions(chats) {
     `).join("");
 }
 
-function selectSession(threadId) {
+let selectedThread;
+async function selectSession(threadId) {
+    selectedThread=threadId;
     // Set active item class
     document.querySelectorAll(".session-item").forEach(item => {
         item.classList.toggle("active", item.getAttribute("data-id") === threadId);
@@ -212,7 +214,17 @@ function selectSession(threadId) {
     `;
     
     // Messages
-    const msgs = adminData.chats[threadId] || [];
+    chatViewerMessages.textContent="Loading messages…";
+    let msgs;
+    try{
+        const res=await fetch("/api/admin/chats/"+encodeURIComponent(threadId));
+        if(!res.ok)throw new Error();
+        msgs=await res.json();
+        if(selectedThread!==threadId)return;
+    }catch{
+        if(selectedThread===threadId)chatViewerMessages.textContent="Unable to open conversation.";
+        return;
+    }
     if (msgs.length === 0) {
         chatViewerMessages.innerHTML = `
             <div class="chat-empty-state">
@@ -679,17 +691,42 @@ async function loadReviews() {
                 photo.src = "/api/admin/prescriptions/"+entry.id+"/photo";
                 details.append(photo);
             };
-            entry.lines.forEach(line=>{
-                const p = document.createElement("p");
-                p.textContent = [line.medicine, line.strength, line.quantity, line.unclear?"Unclear":""].filter(Boolean).join(" · ");
-                card.querySelector("div").append(p);
-            });
-            card.querySelectorAll("button").forEach(btn=>btn.onclick=async()=>{
+            const rows=card.querySelector("div");
+            function addEntry(line,hint){
+                const row=document.createElement("fieldset");
+                row.className="border rounded p-2 mb-2";
+                row.innerHTML=`<div class="d-flex gap-2 flex-wrap">
+                    <label>Medicine<input name="medicine" maxlength="120" class="form-control"></label>
+                    <label>Strength<input name="strength" maxlength="60" class="form-control"></label>
+                    <label>Written quantity<input name="quantity" maxlength="40" class="form-control"></label>
+                </div><label><input type="checkbox" name="unclear"> Unclear</label>
+                <button type="button" class="btn btn-sm btn-link">Remove line</button><small class="d-block"></small>`;
+                for(const k of ["medicine","strength","quantity"])row.querySelector('[name='+k+']').value=line[k]||"";
+                row.querySelector("[name=unclear]").checked=!!line.unclear;
+                row.querySelector("button").onclick=()=>row.remove();
+                row.querySelector("small").textContent=hint?"Original reading · "+[...hint.warnings,...hint.variants].join(" · "):"Added by staff";
+                rows.append(row);
+            }
+            const add=document.createElement("button");
+            add.className="btn btn-sm btn-outline-primary mb-2";
+            add.textContent="Add missing line";
+            add.onclick=()=>addEntry({unclear:true});
+            rows.after(add);
+            entry.lines.forEach((line,i)=>addEntry(line,entry.hints[i]));
+            card.querySelectorAll("footer button").forEach(btn=>btn.onclick=async()=>{
+                const lines=[...rows.querySelectorAll("fieldset")].map(row=>({
+                    medicine:row.querySelector("[name=medicine]").value.trim(),
+                    strength:row.querySelector("[name=strength]").value.trim(),
+                    quantity:row.querySelector("[name=quantity]").value.trim(),
+                    unclear:row.querySelector("[name=unclear]").checked
+                }));
+                if(btn.value==="verified" && (!lines.length || lines.some(l=>l.unclear||!l.medicine)))return alert("Resolve unclear entries or reject the reading.");
                 if (!confirm("Submit this decision and remove the photo?")) return;
                 try {
                     const result = await fetch("/api/admin/prescriptions/"+entry.id, {
                         method:"PUT",headers:{"Content-Type":"application/json"},
-                        body:JSON.stringify({status:btn.value,note:card.querySelector("input").value})
+                        body:JSON.stringify({status:btn.value,note:card.querySelector("label > input[maxlength='500']").value,
+                            lines:btn.value==="verified"?lines:null})
                     });
                     if (!result.ok) throw new Error();
                     await loadReviews();

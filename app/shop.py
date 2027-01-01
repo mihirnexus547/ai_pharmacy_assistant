@@ -3,16 +3,13 @@
 import os
 import time
 from typing import Literal
-from urllib.parse import unquote
 
 from fastapi import (
     APIRouter,
     Depends,
     File,
     Form,
-    Header,
     HTTPException,
-    Request,
     Response,
     UploadFile,
 )
@@ -24,20 +21,9 @@ from app.config import settings
 from database.database import get_db
 from database.models import Alert, Medicine, Prescription, PushDevice
 from services import shopping, prescriptions, notifications
-from services.languages import thread_key
 
 
-def profile(
-    request: Request,
-    response: Response,
-    x_profile: str = Header(min_length=1, max_length=800),
-):
-    cookie = request.cookies.get("pharm_device")
-    if not cookie:
-        raise HTTPException(401, "Open the assistant and start a session first.")
-    response.headers["Cache-Control"] = "no-store"
-    return thread_key(cookie, unquote(x_profile))
-
+from app.access import customer as profile
 
 router = APIRouter(prefix="/api/shop")
 
@@ -236,6 +222,9 @@ def remove(rid: int, owner=Depends(profile), db: Session = Depends(get_db)):
 
 
 class Decision(BaseModel):
+    lines: list[prescriptions.Entry] | None = Field(
+        default=None, min_length=1, max_length=30
+    )
     status: Literal["verified", "rejected"]
     note: str = Field(default="", max_length=500)
 
@@ -249,7 +238,12 @@ def review_routes(require_admin):
     def pending(response: Response, db: Session = Depends(get_db)):
         response.headers["Cache-Control"] = "no-store"
         return [
-            dict(id=r.id, lines=r.lines, created=r.created)
+            dict(
+                id=r.id,
+                lines=r.lines,
+                created=r.created,
+                hints=prescriptions.review_hints(r.lines, db),
+            )
             for r in db.query(Prescription)
             .filter_by(status="pending")
             .order_by(Prescription.id)
@@ -267,10 +261,17 @@ def review_routes(require_admin):
 
     @staff.put("/{rid}")
     def decide(rid: int, data: Decision, db: Session = Depends(get_db)):
+        changes = {"image": None, "status": data.status, "note": data.note}
+        if data.status == "verified":
+            if not data.lines or any(
+                l.unclear or not l.medicine.strip() for l in data.lines
+            ):
+                raise HTTPException(
+                    422, "Resolve unclear entries or reject this transcription."
+                )
+            changes["lines"] = [l.model_dump() for l in data.lines]
         count = (
-            db.query(Prescription)
-            .filter_by(id=rid, status="pending")
-            .update({"image": None, "status": data.status, "note": data.note})
+            db.query(Prescription).filter_by(id=rid, status="pending").update(changes)
         )
         if not count:
             raise HTTPException(409, "This review is no longer pending.")

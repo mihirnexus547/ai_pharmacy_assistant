@@ -4,6 +4,7 @@ Router for handling Twilio inbound voice calls.
 
 import asyncio
 import base64
+import os
 import json
 from xml.sax.saxutils import quoteattr
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Request, Response
@@ -27,6 +28,25 @@ def normalize_phone(phone_str: str) -> str:
     return digits
 
 
+def authorized(req, form=None):
+    token = os.getenv("TWILIO_AUTH_TOKEN")
+    if not token:
+        return False
+    from twilio.request_validator import RequestValidator
+
+    signature = req.headers.get("x-twilio-signature", "")
+    validator = RequestValidator(token)
+    url = str(req.url)
+    if form is not None:
+        return validator.validate(url, form, signature)
+    # Support canonical HTTPS and WSS URLs for the WebSocket upgrade.
+    secure = url.replace("wss://", "https://", 1)
+    return any(
+        validator.validate(u, {}, signature)
+        for u in {url, secure, secure + "/", url + "/"}
+    )
+
+
 @router.post("/twilio/inbound")
 async def twilio_inbound(request: Request):
     """
@@ -34,6 +54,8 @@ async def twilio_inbound(request: Request):
     Returns TwiML instructing Twilio to open a WebSocket stream.
     """
     form_data = await request.form()
+    if not authorized(request, form_data):
+        return Response(status_code=403 if os.getenv("TWILIO_AUTH_TOKEN") else 503)
     caller_phone = form_data.get("From", "unknown")
 
     stream_url = f"wss://{request.url.netloc}/ws/twilio"
@@ -54,6 +76,9 @@ async def websocket_twilio(websocket: WebSocket, language: Language = "auto"):
     """
     WebSocket endpoint for bidirectional audio streaming with Twilio.
     """
+    if not authorized(websocket):
+        await websocket.close(code=1008)
+        return
     await websocket.accept()
     logger.info("[Twilio WS] Connection established.")
 
@@ -261,7 +286,7 @@ async def websocket_twilio(websocket: WebSocket, language: Language = "auto"):
 
                 # Trigger the initial greeting message proactively
                 session_id = basket.owner
-                init_msg = f"The caller has initiated the phone call. Their phone number is {phone}. Welcome the caller briefly in English and Hindi. (Do not output markdown format)"
+                init_msg = f"The caller has initiated the phone call. Welcome the caller briefly in English and Hindi. (Do not output markdown format)"
                 response_task = asyncio.create_task(
                     process_user_input(session_id, init_msg)
                 )
