@@ -40,7 +40,7 @@ class Settings(BaseSettings):
     VAPID_SUBJECT: str = ""
     GROQ_API_KEY: str = ""
 
-    GEMINI_MODEL: str = "gemini-2.5-flash-lite"
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
 
 
     LLM_TEMPERATURE: float = 0.2
