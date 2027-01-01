@@ -10,9 +10,25 @@ Use the existing web service. Install dependencies with `pip install -r requirem
 4. In **Pharmacist chat**, the customer submits a message directly to staff. **Pharmacist inbox** shows the queue. Accept, reply, then close. Customer and staff screens poll every six seconds when visible. The queue is separate from AI chat and has no guaranteed response time. A signed-in staff operator must be present. The worker expires requests and their messages after seven inactive days.
 5. Staff review the original photo and the extracted lines in **Prescription Reviews**. Catalog candidates, duplicates and missing fields are prompts for manual review. Correct or remove lines and resolve unclear flags before verifying. No automatic dispensing or cart changes occur.
 
+## Mobile verification for web customers
+
+To enable SMS sign-in, create a [Twilio Verify service](https://www.twilio.com/docs/verify/api/verification) that can deliver SMS to India. Check delivery permissions and spending controls in Twilio. In the Render web service, open **Environment** and set all three secrets together, then choose **Save and deploy**.
+
+| Variable | Value |
+| --- | --- |
+| `TWILIO_ACCOUNT_SID` | Twilio account SID starting with AC |
+| `TWILIO_AUTH_TOKEN` | Auth token for the same account, also used by the voice webhook |
+| `TWILIO_VERIFY_SERVICE_SID` | Verify service SID starting with VA |
+
+Keep the values out of source control, chat and client code. Until all three values are present, unenrolled customers can still use passwords. After deployment, `GET /api/account` should report `otp_enabled` as true. This checks configuration presence only. Test actual delivery using a consenting test number before inviting customers. Invalid credentials or delivery failures can prevent sign-in. Enrolled customers always require SMS, including if configuration is later removed. There is no self-service phone change or account recovery. Arrange a support process for lost numbers before rollout.
+
+With verification enabled, new customers supply an Indian mobile number at registration. Existing customers sign in again with their password and link a number once. Subsequent sign-ins send a code to that saved number. Only one account may use each number. Web checkout uses the verified number automatically. This does not attach past orders by phone number, change staff authentication or add SMS authentication to telephone calls.
+
+The login and registration responses may request `step=phone` (submit credentials again with `phone`) or `step=otp` (display the masked destination). Keep the HttpOnly challenge cookie and send the code as a string to `POST /api/account/otp/verify` using `{"code":"…"}`. To resend, post `{}` to `/api/account/otp/resend`. Each challenge allows five attempts in five minutes, with a 60-second resend delay. Resending preserves the deadline and attempt count. Twilio manages the codes. The database stores the number, a challenge token digest and temporary account details, including a password hash for pending signups. Expired challenges are swept by the notification worker. Permanent number bindings are in `verified_mobiles`. Protect database backups accordingly.
+
 ## Authentication and APIs
 
-The account endpoints are `POST /api/account/register`, `POST /api/account/login`, `GET /api/account` and `POST /api/account/logout`. Keep the HttpOnly cookie across requests. The legacy session name and X-Profile header grant no permissions. Chat and browser audio require this cookie. Customer sessions last 24 hours and staff sessions last 30 minutes. Logout revokes the server session. Rate limits are per process. The single staff account is shared, so individual staff roles, account recovery, verified mobile ownership and external auditing remain future work.
+The account endpoints are `POST /api/account/register`, `POST /api/account/login`, `GET /api/account` and `POST /api/account/logout`. Keep the HttpOnly cookie across requests. The legacy session name and X-Profile header grant no permissions. Chat and browser audio require this cookie. Customer sessions last 24 hours and staff sessions last 30 minutes. Logout revokes the server session. Rate limits are per process. The single staff account is shared, so individual staff roles, account recovery and external auditing remain future work.
 
 The browser consumes newline-delimited JSON at `POST /chat/stream` using the same body as `POST /chat`. Append delta text, discard the draft on reset and replace it with the final response. Transactional turns and cart tool results wait for validation. Direct policy answers bypass the model. Short stock, price and greeting requests prioritize Groq if both providers are configured. Other model requests use the Gemini-first fallback chain. The active model context is capped at eight recent turns with a budget for previous messages. Clear chat removes the account's assistant checkpoints via `DELETE /api/account/memory`. It does not remove pharmacist messages or reservations. Assistant checkpoints otherwise persist. The worker removes expired login sessions and operational timing samples older than 35 days.
 
@@ -21,7 +37,7 @@ The browser consumes newline-delimited JSON at `POST /chat/stream` using the sam
 - Back up the current pharmacy database before release. Keep `DATABASE_URL` pointed at the existing persistent database. PostgreSQL is recommended. The default local SQLite file will not survive a redeploy on an ephemeral filesystem.
 - Startup creates missing tables without replacing existing columns. New tables include customer_accounts, login_sessions, medicine_documents, pharmacist_requests, pharmacist_messages and operations_activity. Existing staff sessions must sign in again. Demo seeding remains disabled on Render.
 - PostgreSQL uses a separate LangGraph checkpoint pool in the same database. Include all tables in backups. Local SQLite development uses `data/checkpoints.db`.
-- Use HTTPS and set `DEBUG=false`. Restrict staff access to the admin site. The existing admin account can read all pending photos. The app does not provide individual pharmacist roles or verify phone ownership. Before processing real health information, review access, retention, backups, provider terms, webhook authentication and abuse controls with the operator.
+- Use HTTPS and set `DEBUG=false`. Restrict staff access to the admin site. The existing admin account can read all pending photos. The app does not provide individual pharmacist roles. Treat checkout numbers collected before SMS enrollment as unverified. Before processing real health information, review access, retention, backups, provider terms, webhook authentication and abuse controls with the operator.
 - Roll back by restoring the previous application version. Leave the new tables in place. Old versions will ignore them. Review pending photos before rollback because the old version has no expiry worker.
 
 ## Voice and text

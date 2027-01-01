@@ -19,8 +19,8 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from database.database import get_db
-from database.models import Alert, Medicine, Prescription, PushDevice
-from services import shopping, prescriptions, notifications
+from database.models import Alert, Medicine, Prescription, PushDevice, VerifiedMobile
+from services import shopping, prescriptions, notifications, mobile
 
 
 from app.access import customer as profile
@@ -45,7 +45,9 @@ def dashboard(owner=Depends(profile), db: Session = Depends(get_db)):
         .order_by(Prescription.id.desc())
         .limit(10)
     )
+    binding = db.get(VerifiedMobile, owner)
     return dict(
+        verified_mobile=mobile.mask(binding.phone) if binding else None,
         cart=shopping.snapshot(db, owner),
         receipt=shopping.last_receipt(db, owner),
         alerts=[

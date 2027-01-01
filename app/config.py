@@ -62,6 +62,11 @@ class Settings(BaseSettings):
     # ==========================
     LOG_LEVEL: str = "INFO"
 
+    # Optional Twilio Verify. Voice credentials alone do not enable OTP.
+    TWILIO_ACCOUNT_SID: str = Field(default="", repr=False)
+    TWILIO_AUTH_TOKEN: str = Field(default="", repr=False)
+    TWILIO_VERIFY_SERVICE_SID: str = Field(default="", repr=False)
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

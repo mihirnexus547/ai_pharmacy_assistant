@@ -27,6 +27,8 @@ os.environ.update(
     ELEVENLABS_API_KEY="dummy",
     DEEPGRAM_API_KEY="",
     TWILIO_AUTH_TOKEN="",
+    TWILIO_ACCOUNT_SID="",
+    TWILIO_VERIFY_SERVICE_SID="",
     DEBUG="false",
     RENDER="",
     PRESCRIPTION_UPLOADS="false",
@@ -936,6 +938,211 @@ class ShopTests(unittest.TestCase):
             .status_code,
             200,
         )
+
+    def use_verify(self):
+        """Exercise the real Verify SDK, replacing only its HTTP transport."""
+        import json
+        from twilio.http.response import Response
+
+        self.enterContext(
+            patch.multiple(
+                settings,
+                TWILIO_ACCOUNT_SID="AC" + "1" * 32,
+                TWILIO_AUTH_TOKEN="test",
+                TWILIO_VERIFY_SERVICE_SID="VA" + "3" * 32,
+            )
+        )
+        self.sent = []
+        sid = "VE" + "2" * 32
+
+        def transport(method, url, **kwargs):
+            data = kwargs["data"]
+            status = "pending"
+            if url.endswith("/Verifications"):
+                self.sent.append(data["To"])
+                if data["Channel"] != "sms":
+                    raise ValueError("Expected SMS")
+            elif url.endswith("/VerificationCheck") and data["VerificationSid"] == sid:
+                if data["Code"] == "012345":
+                    status = "approved"
+            else:
+                raise ValueError("Unexpected Verify request")
+            return Response(
+                201,
+                json.dumps(
+                    dict(sid=sid, status=status, to=self.sent[-1], channel="sms")
+                ),
+            )
+
+        return self.enterContext(
+            patch(
+                "twilio.http.http_client.TwilioHttpClient.request",
+                side_effect=transport,
+            )
+        )
+
+    def test_otp_signup_session_and_checkout(self):
+        from database.models import Account, VerifiedMobile
+
+        self.use_verify()
+        client = TestClient(app)
+        create = "/api/account/register"
+        verify = "/api/account/otp/verify"
+        credentials = dict(self.credentials, username="mobilecustomer")
+        self.assertEqual(
+            client.post(create, json=credentials).json(), {"step": "phone"}
+        )
+        self.assertEqual(
+            client.post(create, json=dict(credentials, phone="1234567890")).status_code,
+            422,
+        )
+        pending = client.post(create, json=dict(credentials, phone="+91 98765 01234"))
+        self.assertEqual(pending.json()["step"], "otp")
+        self.assertIn("HttpOnly", pending.headers["set-cookie"])
+        self.assertNotIn("9876501234", pending.text)
+        self.assertEqual(self.sent, ["+919876501234"])
+        self.assertNotIn("customer_token", client.cookies)
+        key = client.cookies["mobile_challenge"]
+        with SessionLocal() as db:
+            self.assertIsNone(
+                db.query(Account).filter_by(username="mobilecustomer").first()
+            )
+        code = {"code": "012345"}
+        self.assertEqual(TestClient(app).post(verify, json=code).status_code, 410)
+        self.assertEqual(client.post(verify, json={"code": "111111"}).status_code, 400)
+        self.assertEqual(client.get("/api/shop").status_code, 401)
+        self.assertEqual(client.post(verify, json=code).status_code, 200)
+        self.assertNotIn("mobile_challenge", client.cookies)
+        other = TestClient(app)
+        other.cookies.set("mobile_challenge", key)
+        self.assertEqual(other.post(verify, json=code).status_code, 410)
+        self.assertEqual(
+            other.post(
+                create,
+                json=dict(credentials, username="anothercustomer", phone="9876501234"),
+            ).status_code,
+            409,
+        )
+        with SessionLocal() as db:
+            account = db.query(Account).filter_by(username="mobilecustomer").one()
+            self.assertEqual(db.get(VerifiedMobile, account.owner).phone, "9876501234")
+        self.assertEqual(
+            client.get("/api/shop").json()["verified_mobile"], "+91 ••••••1234"
+        )
+        with SessionLocal() as db:
+            item = Medicine(
+                name="OTP Sample",
+                generic_name="Sample",
+                manufacturer="TestCo",
+                price=5.25,
+                strength="1 mg",
+                stock=1,
+            )
+            db.add(item)
+            db.commit()
+        cart = client.put(f"/api/shop/cart/{item.id}", json={"quantity": 1}).json()
+        order = dict(
+            name="Test",
+            prices={str(item.id): 525},
+            confirmed=True,
+            version=cart["version"],
+        )
+        url = "/api/shop/checkout"
+        self.assertEqual(
+            client.post(url, json=dict(order, phone="9123456789")).status_code, 403
+        )
+        self.assertEqual(client.post(url, json=order).status_code, 200)
+
+    def test_otp_incomplete_setup_keeps_password_access(self):
+        with patch.object(settings, "TWILIO_VERIFY_SERVICE_SID", "VA" + "1" * 32):
+            c = TestClient(app)
+            self.assertFalse(c.get("/api/account").json()["otp_enabled"])
+            self.assertEqual(
+                c.post("/api/account/login", json=self.credentials).status_code, 200
+            )
+            self.assertEqual(c.get("/api/shop").status_code, 200)
+
+    def test_otp_existing_account_and_no_downgrade(self):
+        self.use_verify()
+        login = "/api/account/login"
+        verify = "/api/account/otp/verify"
+        self.assertEqual(self.client.get("/api/shop").status_code, 401)
+        c = TestClient(app)
+        self.assertEqual(c.post(login, json=self.credentials).json(), {"step": "phone"})
+        payload = dict(self.credentials, phone="9123400001")
+        self.assertEqual(
+            c.post(login, json=dict(payload, password="wrong password")).status_code,
+            401,
+        )
+        self.assertFalse(self.sent)
+        self.assertEqual(c.post(login, json=payload).json()["step"], "otp")
+        self.assertEqual(c.post(verify, json={"code": "012345"}).status_code, 200)
+        self.assertEqual(self.client.get("/api/shop").status_code, 401)
+        self.assertEqual(
+            c.get("/api/account").json()["username"], self.credentials["username"]
+        )
+        rogue = dict(payload, phone="9123400002")
+        self.assertEqual(self.client.post(login, json=rogue).json()["step"], "otp")
+        self.assertEqual(self.sent, ["+919123400001"] * 2)
+        self.assertEqual(self.client.get("/api/shop").status_code, 401)
+        self.assertEqual(
+            self.client.post(verify, json={"code": "012345"}).status_code, 200
+        )
+        with patch.object(settings, "TWILIO_VERIFY_SERVICE_SID", ""):
+            self.assertEqual(
+                TestClient(app).post(login, json=self.credentials).status_code, 503
+            )
+
+    def test_otp_resend_and_attempt_limit(self):
+        from database.models import MobileChallenge
+
+        sdk = self.use_verify()
+        c = TestClient(app)
+        phone = "9234500003"
+        start = c.post("/api/account/login", json=dict(self.credentials, phone=phone))
+        self.assertEqual(start.json()["step"], "otp")
+        resend = "/api/account/otp/resend"
+        verify = "/api/account/otp/verify"
+        self.assertEqual(c.post(resend, json={}).status_code, 429)
+        self.assertEqual(c.post(verify, json={"code": "999999"}).status_code, 400)
+        with SessionLocal() as db:
+            row = db.query(MobileChallenge).filter_by(phone=phone).one()
+            expiry = row.expires
+            row.resend_at = 0
+            db.commit()
+        self.assertEqual(c.post(resend, json={}).status_code, 200)
+        self.assertEqual(len(self.sent), 2)
+        with SessionLocal() as db:
+            self.assertEqual(db.get(MobileChallenge, row.digest).expires, expiry)
+        for expected in (400, 400, 400, 410):
+            self.assertEqual(
+                c.post(verify, json={"code": "999999"}).status_code, expected
+            )
+        count = sdk.call_count
+        self.assertEqual(c.post(verify, json={"code": "012345"}).status_code, 410)
+        self.assertEqual(sdk.call_count, count)
+        self.assertNotIn("customer_token", c.cookies)
+
+    def test_otp_expiration_and_outage(self):
+        from database.models import MobileChallenge
+
+        sdk = self.use_verify()
+        c = TestClient(app)
+        phone = "9234500004"
+        payload = dict(self.credentials, phone=phone)
+        self.assertEqual(c.post("/api/account/login", json=payload).status_code, 200)
+        with SessionLocal() as db:
+            db.query(MobileChallenge).filter_by(phone=phone).update({"expires": 0})
+            db.commit()
+        self.assertEqual(
+            c.post("/api/account/otp/verify", json={"code": "012345"}).status_code, 410
+        )
+        self.assertEqual(sdk.call_count, 1)
+        sdk.side_effect = RuntimeError("sensitive provider error")
+        error = c.post("/api/account/login", json=dict(payload, phone="9234500005"))
+        self.assertEqual(error.status_code, 503)
+        self.assertNotIn("sensitive", error.text)
+        self.assertNotIn("customer_token", c.cookies)
 
 
 unittest.main(verbosity=2)

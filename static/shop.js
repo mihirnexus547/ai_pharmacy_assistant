@@ -99,7 +99,8 @@
             <strong>${money(m.paise*m.quantity)}</strong></div>`).join("")+
             `<div class="shop-line">${button("catalog","Add another item")}<span class="money">Total ${money(total)}</span></div>
             <form id="checkout"><label>Name<input name="name" maxlength="100" autocomplete="name" required></label>
-            <label>Mobile number<input type="tel" name="phone" placeholder="10-digit Indian number" maxlength="25" autocomplete="tel" required></label>
+            ${state.verified_mobile?`<p>Verified mobile · ${escape(state.verified_mobile)}</p>`:
+                '<label>Mobile number<input type="tel" name="phone" placeholder="10-digit Indian number" maxlength="25" autocomplete="tel" required></label>'}
             <p>Review the exact strengths and quantities. Pickup is subject to pharmacist checks. No payment is taken here.</p>
             <button class="primary wide" ${lines.some(m=>m.quantity>m.stock)?"disabled":""}>Confirm reservation · ${money(total)}</button></form>`;
     }

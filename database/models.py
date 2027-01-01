@@ -319,3 +319,29 @@ class Activity(Base):
     event: Mapped[str] = mapped_column(String(80))
     duration: Mapped[int]
     success: Mapped[bool]
+
+
+class VerifiedMobile(Base):
+    """An account binding, independent of historical order contact numbers."""
+
+    __tablename__ = "verified_mobiles"
+    owner: Mapped[str] = mapped_column(
+        ForeignKey("customer_accounts.owner", ondelete="CASCADE"), primary_key=True
+    )
+    phone: Mapped[str] = mapped_column(String(10), unique=True)
+    verified_at: Mapped[int]
+
+
+class MobileChallenge(Base):
+    """Short-lived browser-bound enrollment or sign-in. Codes stay at Twilio."""
+
+    __tablename__ = "mobile_challenges"
+    digest: Mapped[str] = mapped_column(String(64), primary_key=True)
+    username: Mapped[str] = mapped_column(String(60))
+    owner: Mapped[str] = mapped_column(String(80), index=True)
+    signup_hash: Mapped[str | None] = mapped_column(String(200))
+    phone: Mapped[str] = mapped_column(String(10), unique=True)
+    provider_sid: Mapped[str | None] = mapped_column(String(64))
+    expires: Mapped[int] = mapped_column(index=True)
+    resend_at: Mapped[int]
+    attempts: Mapped[int] = mapped_column(default=0)

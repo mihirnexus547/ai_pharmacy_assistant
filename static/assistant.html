@@ -11,7 +11,7 @@
     <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap">
     <link rel="stylesheet" href="/static/theme.css?v=1">
     <link rel="stylesheet" href="/static/styles.css?v=9">
-    <link rel="stylesheet" href="/static/shop.css?v=8">
+    <link rel="stylesheet" href="/static/shop.css?v=9">
 </head>
 <body>
 <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -122,8 +122,22 @@
         <input id="sessionInput" autocomplete="username" maxlength="60" placeholder="Letters, numbers, dots, _ or -" required pattern="[a-zA-Z0-9_.\-]{3,60}" autofocus>
         <label for="accountPassword">Password</label>
         <input id="accountPassword" type="password" autocomplete="current-password" minlength="10" maxlength="128" required>
+        <div id="mobileRow" hidden>
+            <label for="mobileInput">Indian mobile number</label>
+            <input type="tel" inputmode="tel" autocomplete="tel" maxlength="25" id="mobileInput" placeholder="+91 or 10-digit mobile number" disabled>
+        </div>
         <button id="sessionSubmitBtn" class="primary wide">Sign in</button>
         <button id="changeMode" type="button">Create an account</button>
+    </form>
+    <form id="otpForm" hidden>
+        <label for="otpInput">SMS verification code</label>
+        <input id="otpInput" type="text" inputmode="numeric" pattern="[0-9]{4,10}" maxlength="10" autocomplete="one-time-code" required>
+        <small id="codeTime"></small>
+        <button id="verifyCode" class="primary wide">Verify and sign in</button>
+        <div class="otpActions">
+            <button id="restartSignIn" type="button">Start again</button>
+            <button id="resendCode" type="button" disabled>Resend code</button>
+        </div>
     </form>
     <p id="accountError" role="alert"></p>
     <button id="logoutBtn" hidden>Sign out</button>
@@ -138,8 +152,8 @@
     </form>
     <button id="endDesk" hidden>End conversation</button>
 </dialog>
-<script src="/static/script.js?v=13"></script>
-<script src="/static/shop.js?v=9"></script>
+<script src="/static/script.js?v=14"></script>
+<script src="/static/shop.js?v=10"></script>
 <script src="/static/desk.js?v=1"></script>
 </body>
 </html>

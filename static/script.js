@@ -650,11 +650,30 @@ function renderProfile() {
 
 const accountForm=document.getElementById("sessionForm"), password=document.getElementById("accountPassword");
 const changeMode=document.getElementById("changeMode"),accountError=document.getElementById("accountError");
-let registering=false;
+const mobileInput=document.getElementById("mobileInput"), mobileRow=document.getElementById("mobileRow");
+const otpForm=document.getElementById("otpForm"), otpInput=document.getElementById("otpInput");
+const resendCode=document.getElementById("resendCode"), verifyCode=document.getElementById("verifyCode");
+const sessionTitle=document.getElementById("sessionTitle"), accountHint=document.getElementById("accountHint");
+const defaultHint=accountHint.textContent;
+let registering=false, otpEnabled=false, verifiedMobile=null, otpTimer, accountBusy=false;
+function phoneField(show){
+    mobileRow.hidden=!show;
+    mobileInput.disabled=!show;
+    mobileInput.required=show;
+    if(!show)mobileInput.value="";
+}
 function accountMode(create){
+    clearInterval(otpTimer);
     registering=create;
-    document.getElementById("sessionTitle").textContent=create?"Create an account":"Sign in";
-    sessionSubmitBtn.textContent=create?"Create account":"Sign in";
+    otpInput.value="";
+    otpForm.hidden=true;
+    accountForm.hidden=false;
+    accountHint.textContent=otpEnabled
+        ?"Use a password of at least 10 characters. Continue to receive an SMS verification code. Pharmacy staff can review assistant chats."
+        :defaultHint;
+    phoneField(create&&otpEnabled);
+    sessionTitle.textContent=create?"Create an account":"Sign in";
+    sessionSubmitBtn.textContent=otpEnabled?(create?"Send code":"Continue"):(create?"Create account":"Sign in");
     password.autocomplete=create?"new-password":"current-password";
     changeMode.textContent=create?"Already registered? Sign in":"Create an account";
     accountError.textContent="";
@@ -665,8 +684,11 @@ function showSessionModal(action=null){
     pendingAction=action;
     accountMode(false);
     accountForm.hidden=!!current;
-    document.getElementById("accountHint").hidden=!!current;
-    if(current)document.getElementById("sessionTitle").textContent="Signed in as "+current;
+    accountHint.hidden=!!current&&!verifiedMobile;
+    if(current){
+        sessionTitle.textContent="Signed in as "+current;
+        if(verifiedMobile)accountHint.textContent="Verified mobile · "+verifiedMobile;
+    }
     logoutBtn.hidden=!current;
     password.value="";
     if(!sessionModal.open)sessionModal.showModal();
@@ -676,30 +698,90 @@ function requireSession(action){
     showSessionModal(action);
     return false;
 }
-accountForm.onsubmit=async e=>{
-    e.preventDefault();
-    sessionSubmitBtn.disabled=true;
+function showCode(data){
+    password.value="";
+    mobileInput.value="";
+    otpInput.value="";
+    accountForm.hidden=true;
+    otpForm.hidden=false;
+    sessionTitle.textContent="Verify your mobile";
+    accountHint.textContent="Enter the code sent by SMS to "+data.mobile+". Never share it with anyone.";
+    const expires=Date.now()+data.expires_in*1000;
+    const retry=Date.now()+data.resend_in*1000;
+    clearInterval(otpTimer);
+    function updateTimer(){
+        const wait=Math.max(0,Math.ceil((retry-Date.now())/1000));
+        const left=Math.max(0,Math.ceil((expires-Date.now())/1000));
+        document.getElementById("codeTime").textContent=left
+            ?"Time remaining · "+Math.floor(left/60)+":"+String(left%60).padStart(2,"0")
+            :"Code expired. Start again to request another.";
+        resendCode.disabled=!left||wait>0||accountBusy;
+        resendCode.textContent=wait?"Resend in "+wait+"s":"Resend code";
+        verifyCode.disabled=!left||accountBusy;
+        if(!left)clearInterval(otpTimer);
+    }
+    otpTimer=setInterval(updateTimer,500);
+    updateTimer();
+    otpInput.focus();
+}
+async function submitAccount(path,body){
+    if(accountBusy)return;
+    accountBusy=true;
     accountError.textContent="";
+    sessionSubmitBtn.disabled=verifyCode.disabled=resendCode.disabled=changeMode.disabled=true;
+    document.getElementById("restartSignIn").disabled=true;
     try{
-        const res=await fetch("/api/account/"+(registering?"register":"login"),{method:"POST",
-            headers:{"Content-Type":"application/json"},body:JSON.stringify({username:sessionInput.value.trim(),password:password.value})});
+        const res=await fetch("/api/account/"+path,{method:"POST",
+            headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
         const data=await res.json();
-        if(!res.ok)throw new Error(typeof data.detail==="string"?data.detail:"Please check your account details.");
+        if(!res.ok){
+            if(res.status===410)accountMode(registering);
+            if(path==="otp/verify"){otpInput.value="";otpInput.focus();}
+            throw new Error(typeof data.detail==="string"?data.detail:"Please check your account details.");
+        }
+        if(data.step==="phone"){
+            otpEnabled=true;
+            phoneField(true);
+            sessionTitle.textContent="Link your mobile";
+            accountHint.textContent="Enter your Indian mobile number to receive a verification code by SMS. This number will be used for future sign-ins and pickup reservations.";
+            sessionSubmitBtn.textContent="Send code";
+            mobileInput.focus();
+            return;
+        }
+        if(data.step==="otp"){
+            showCode(data);
+            return;
+        }
         const resume=pendingAction;
         sessionStorage.setItem("session_id",data.username);
-        password.value="";
+        verifiedMobile=data.mobile||null;
+        password.value=otpInput.value=mobileInput.value="";
         sessionModal.close();
         renderProfile();
         accountChannel?.postMessage("changed");
         resume?.();
     }catch(err){accountError.textContent=err.message;}
-    finally{sessionSubmitBtn.disabled=false;}
+    finally{
+        accountBusy=false;
+        sessionSubmitBtn.disabled=changeMode.disabled=false;
+        document.getElementById("restartSignIn").disabled=false;
+    }
+}
+accountForm.onsubmit=e=>{
+    e.preventDefault();
+    const body={username:sessionInput.value.trim(),password:password.value};
+    if(!mobileInput.disabled)body.phone=mobileInput.value.trim();
+    submitAccount(registering?"register":"login",body);
 };
+otpForm.onsubmit=e=>{e.preventDefault();submitAccount("otp/verify",{code:otpInput.value.trim()});};
+resendCode.onclick=()=>submitAccount("otp/resend",{});
+document.getElementById("restartSignIn").onclick=()=>{accountMode(registering);password.focus();};
 const accountChannel=window.BroadcastChannel?new BroadcastChannel("pharmassist-account"):null;
 if(accountChannel)accountChannel.onmessage=()=>location.reload();
 sessionBadge.onclick=()=>showSessionModal();
-document.getElementById("cancelSession").onclick=()=>sessionModal.close();
-sessionModal.onclose=()=>{pendingAction=null;password.value="";};
+document.getElementById("cancelSession").onclick=()=>{if(!accountBusy)sessionModal.close();};
+sessionModal.oncancel=e=>{if(accountBusy)e.preventDefault();};
+sessionModal.onclose=()=>{clearInterval(otpTimer);pendingAction=null;password.value=otpInput.value=mobileInput.value="";};
 logoutBtn.onclick=async()=>{
     if(socket)stopVoiceChat();
     try{
@@ -713,6 +795,9 @@ logoutBtn.onclick=async()=>{
 sessionStorage.removeItem("session_id");
 renderProfile();
 window.accountReady=fetch("/api/account").then(r=>r.json()).then(data=>{
+    otpEnabled=!!data.otp_enabled;
+    verifiedMobile=data.mobile||null;
+    if(sessionModal.open&&!accountBusy&&otpForm.hidden)accountMode(registering);
     if(data.username){
         sessionStorage.setItem("session_id",data.username);
         if(sessionModal.open)sessionModal.close();

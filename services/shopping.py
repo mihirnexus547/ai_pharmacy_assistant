@@ -11,7 +11,15 @@ from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.exc import StaleDataError
 
-from database.models import BasketLine, Cart, Customer, Medicine, Order, OrderStatus, WebReceipt
+from database.models import (
+    BasketLine,
+    Cart,
+    Customer,
+    Medicine,
+    Order,
+    OrderStatus,
+    WebReceipt,
+)
 from utils.phone import validate_and_normalize_phone
 
 
@@ -99,7 +107,7 @@ def take_stock(db, mid, quantity):
 
 class Checkout(BaseModel):
     name: str = Field(min_length=1, max_length=100, pattern=r"^[^<>]+$")
-    phone: str = Field(max_length=25, pattern=r"^[+0-9 ()-]+$")
+    phone: str | None = Field(default=None, max_length=25, pattern=r"^[+0-9 ()-]+$")
     version: str = Field(min_length=32, max_length=32)
     prices: dict[str, int]
     confirmed: Literal[True]
@@ -127,14 +135,26 @@ def last_receipt(db, owner):
         "reference": latest.reference,
         "orders": [
             {"id": row.id, "status": row.status.value}
-            for row in lines.filter(BasketLine.reference == latest.reference).order_by(Order.id)
+            for row in lines.filter(BasketLine.reference == latest.reference).order_by(
+                Order.id
+            )
         ],
     }
 
 
 def checkout(db, owner, request: Checkout, existing_only=False):
+    from database.models import VerifiedMobile
+    from services import mobile
+
+    binding = db.get(VerifiedMobile, owner) if owner.startswith("web-") else None
+    if owner.startswith("web-") and mobile.enabled() and not binding:
+        raise HTTPException(403, "Verify your mobile number before checkout.")
     try:
-        phone = validate_and_normalize_phone(request.phone)
+        phone = validate_and_normalize_phone(
+            request.phone or (binding.phone if binding else "")
+        )
+        if binding and binding.phone != phone:
+            raise HTTPException(403, "Checkout requires the verified mobile number.")
     except ValueError:
         raise HTTPException(422, "Enter a valid Indian mobile number.")
     try:

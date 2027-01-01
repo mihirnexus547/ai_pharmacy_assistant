@@ -67,7 +67,7 @@ def seed_local_demo():
 
 app = FastAPI(
     title="AI Pharmacy Voice Assistant",
-    version="2.0.0",
+    version="2.1.0",
     description="AI-powered Pharmacy Assistant using LangGraph and Groq",
     lifespan=lifespan,
 )
@@ -92,6 +92,8 @@ async def log_request_latency(request: Request, call_next):
             "/api/admin/login",
             "/api/account/login",
             "/api/account/register",
+            "/api/account/otp/verify",
+            "/api/account/otp/resend",
             "/chat",
             "/chat/stream",
         }
